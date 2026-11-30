@@ -1,0 +1,66 @@
+[
+    {
+        "env-hostname": "CREDENTIVEWIN",
+        "dns-hostname": "CredentiveWin",
+        "dns-hostentry": "CredentiveWin",
+        "siteName": "Default Web Site",
+        "bindings": [
+            {
+                "protocol": "http",
+                "hostname": "",
+                "certificateStoreName": null,
+                "applications": [
+                    {
+                        "path": "/",
+                        "virtualDirectories": [
+                            {
+                                "path": "/",
+                                "physicalPath": "C:\\inetpub\\wwwroot-default"
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "env-hostname": "CREDENTIVEWIN",
+        "dns-hostname": "CredentiveWin",
+        "dns-hostentry": "CredentiveWin",
+        "siteName": "TestSIte",
+        "bindings": [
+            {
+                "protocol": "http",
+                "hostname": "",
+                "certificateStoreName": null,
+                "applications": [
+                    {
+                        "path": "/",
+                        "virtualDirectories": [
+                            {
+                                "path": "/",
+                                "physicalPath": "C:\\inetpub\\wwwroot-testsite"
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                "protocol": "https",
+                "hostname": "test.faa.gov",
+                "certificateStoreName": "My",
+                "applications": [
+                    {
+                        "path": "/",
+                        "virtualDirectories": [
+                            {
+                                "path": "/",
+                                "physicalPath": "C:\\inetpub\\wwwroot-testsite"
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    }
+]
