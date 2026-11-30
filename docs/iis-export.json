@@ -1,0 +1,57 @@
+[
+    {
+        "siteName": "Default Web Site",
+        "bindings": [
+            {
+                "protocol": "http",
+                "certificateStoreName": null,
+                "applications": [
+                    {
+                        "path": "/",
+                        "vitrualDirectories": [
+                            {
+                                "path": "/",
+                                "physicalPath": "C:\\inetpub\\wwwroot-default"
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "siteName": "TestSIte",
+        "bindings": [
+            {
+                "protocol": "http",
+                "certificateStoreName": null,
+                "applications": [
+                    {
+                        "path": "/",
+                        "vitrualDirectories": [
+                            {
+                                "path": "/",
+                                "physicalPath": "C:\\inetpub\\wwwroot-testsite"
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                "protocol": "https",
+                "certificateStoreName": "My",
+                "applications": [
+                    {
+                        "path": "/",
+                        "vitrualDirectories": [
+                            {
+                                "path": "/",
+                                "physicalPath": "C:\\inetpub\\wwwroot-testsite"
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    }
+]
