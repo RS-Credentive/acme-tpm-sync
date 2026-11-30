@@ -26,12 +26,13 @@ public class CapiTpmBridgeTest {
                 ks.load(null, null);
                 if (ks.containsAlias(testAlias)) {
                     // Remove the testAlias key and store
+                    System.out.println("Cleaning up key with alias " + testAlias + " from keystore: " + ks.getType());
                     ks.deleteEntry(testAlias);
                     ks.store(null, null);
                 }
             }
         } catch (Exception e) {
-            System.err.println("Unable to clean up key with alias " + testAlias);
+            System.err.println("Unable to clean up key with alias " + testAlias + ": " + e.getMessage());
         }
     }
 
