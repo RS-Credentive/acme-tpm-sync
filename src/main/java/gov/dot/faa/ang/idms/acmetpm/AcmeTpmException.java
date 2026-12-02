@@ -5,4 +5,8 @@ public class AcmeTpmException extends Exception{
         super(message);
     }
 
+    public AcmeTpmException(String message, Throwable cause) {
+        super(message, cause);
+    }
+
 }
