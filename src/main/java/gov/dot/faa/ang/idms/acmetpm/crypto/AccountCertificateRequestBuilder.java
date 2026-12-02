@@ -15,6 +15,7 @@ import org.bouncycastle.asn1.x509.Extensions;
 import org.bouncycastle.asn1.x509.ExtensionsGenerator;
 import org.bouncycastle.asn1.x509.GeneralName;
 import org.bouncycastle.asn1.x509.GeneralNames;
+import org.bouncycastle.asn1.x509.GeneralNamesBuilder;
 import org.bouncycastle.asn1.x509.CertificatePolicies;
 import org.bouncycastle.asn1.x509.PolicyInformation;
 import org.bouncycastle.operator.OperatorCreationException;
@@ -105,5 +106,59 @@ public class AccountCertificateRequestBuilder {
             throw new AcmeTpmException("Unable to generate certificate Policy Extension.");
         }
     }
+
+    
+    /**
+     * Generates a PKCS10 Certificate request and returns it to the caller.
+     * @param alias - the alias corresponding to the keypair for which the request will be generated.
+     * @return Signed Certificate Request
+     * @throws AcmeTpmException
+     */
+    private PKCS10CertificationRequest createCertRequest(String alias, String commonName, boolean includeBaseDN) throws AcmeTpmException {
+        logger.debug("Attempting to build CSR for {}", alias);
+
+        // Get the keys
+        logger.debug("Getting the keys");
+        KeyPair keyPair = getKeyPair(alias);
+
+        if (alias.equals(props.getProp("token.userAlias"))) {
+            logger.debug("Request for user Cert detected.");
+            return new AccountCertificateRequestBuilder(keyPair).getRequest();
+        }
+
+        // If a null commonName is passed in, set the value to be the same as the alias.
+        if (commonName == null) {
+            logger.debug("No commonName passed in. Setting CN to alias, {}", alias);
+            commonName = alias;
+        }
+
+        // Build the distinguished name 
+        var distinguishedNameBuilder = new X500NameBuilder(BCStyle.INSTANCE);
+        distinguishedNameBuilder.addRDN(BCStyle.CN, commonName);
+        logger.debug("Built SubjectDN of {}", distinguishedNameBuilder.build().toString());
+
+        // Build subjectAltName
+        var subjectAlternativeName = new GeneralNamesBuilder().addName(new GeneralName(GeneralName.rfc822Name, alias)).build();
+        logger.debug("Built SAN of {}", subjectAlternativeName.toString());
+
+        // Add Cert Policy OID
+        var medDevHwOID = "1.3.27.16.1.1.0.8";
+        PolicyInformation policyInformation = new PolicyInformation(new ASN1ObjectIdentifier(medDevHwOID));
+        CertificatePolicies certificatePolicies = new CertificatePolicies(policyInformation);
+
+        try {
+            PKCS10CertificationRequest request = new JcaPKCS10CertificationRequestBuilder(
+                    distinguishedNameBuilder.build(),
+                    keyPair.getPublic()
+                )
+                .addAttribute(Extension.subjectAlternativeName, subjectAlternativeName)
+                .addAttribute(Extension.certificatePolicies, certificatePolicies)
+                .build(new JcaContentSignerBuilder(CERT_SIG_ALG).build(keyPair.getPrivate()));
+            return request;
+        } catch (OperatorCreationException e) {
+            throw new AcmeTpmException("Unable to create certificate request for " + alias + ": " + e.getMessage());
+        }
+    }
+
 
 }

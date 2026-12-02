@@ -32,7 +32,7 @@ import gov.dot.faa.ang.idms.acmetpm.webserver.apache.ApacheChallengePublisher;
  * @author robert.sherwood@credentive.com
  */
 public class AcmeTpm {
-    private static PropLoader props;
+    private static ApplicationProperties applicationProperties;
     private static String tokenPassword;
     private TpmProvider tpmProvider;
     private URI caUri;
@@ -49,27 +49,24 @@ public class AcmeTpm {
      * @throws AcmeTpmException
      */
     public AcmeTpm() throws AcmeTpmException {
-        // Set system properties
-        // try {
-        //     var systemPropStream = AcmeTpm.class.getResourceAsStream("/application.properties");
-        //     System.getProperties().load(systemPropStream);
-        // } catch (IOException e) {
-        //     throw new AcmeTpmException("Unable to load default properties from resource");
-        // }
-
         logger.debug("Loading Properties");
         // Verify the properties file
-        props = new PropLoader();
+        applicationProperties = ApplicationProperties.loadDefault();
 
+        var applicationConfigFile = applicationProperties.applicationBaseDir().resolve("acmetpm.properties");
+
+        if (applicationConfigFile.toFile().exists()) {
+            applicationProperties = applicationProperties.updateFromFile(applicationConfigFile);
+        }
         logger.debug("Loading Token Password");
-        tokenPassword = props.getTokenPassword();
+        tokenPassword = applicationProperties.token().keyStorePassword().orElse(null);
 
         // Set username
         userIdentifier = setUserIdentifier();
 
         logger.debug("loading Keystore");
         // Load the TPM Keystore
-        tpmProvider = new TpmProvider(tokenPassword, props.getProp("token.jcaConfigFile"));
+        tpmProvider = new TpmProvider(tokenPassword, applicationProperties.token().jcaConfigFile());
 
         logger.debug("Loading tracked orders");
 
@@ -85,9 +82,9 @@ public class AcmeTpm {
         // Parse the EJBCA URI
         logger.debug("Parsing EJBCA URI from properties");
         try {
-            caUri = new URI(props.getProp("ejbca.sessionUri"));
+            caUri = new URI(applicationProperties.acmeServerUrl().toString());
         } catch (URISyntaxException e) {
-            throw new AcmeTpmException("Invalid URI provided for CA: " + props.getProp("ejbca.sessionUri"));
+            throw new AcmeTpmException("Invalid URI provided for CA: " + applicationProperties.acmeServerUrl());
         }
 
         logger.debug("Getting customized IdmsAcmeProvider with tpm SSLContext");
@@ -203,20 +200,20 @@ public class AcmeTpm {
     private Account getUserAccount() throws AcmeTpmException {
         // TODO: Not sure this is quite correct - especially the round trip to login
         // and retrieve the account from the URL. Expensive!
-        String accountURLProp = props.getProp("acme.accountURL");
+        URL accountURL = applicationProperties.acme().accountURL().orElse(null);
         Account userAccount;
 
-        if (accountURLProp == null) {
-            String userEmail = props.getProp("acme.userEmail");
+        if (accountURL == null) {
+            String userEmail = applicationProperties.acme().acmeUserEmail()
+                .orElseThrow(() -> new AcmeTpmException("User email is required to create a new account."));
             userAccount = requestAcmeAccount(userEmail);
-            props.setProp("acme.accountURL", userAccount.getLocation().toString());
+            applicationProperties.acme().setAccountURL(userAccount.getLocation());
         } else {
             try {
-                URL accountURL = new URI(accountURLProp).toURL();
                 Login login = acmeSession.login(accountURL, tpmProvider.getUserKeyPair());
                 return login.getAccount();
-            } catch (URISyntaxException | MalformedURLException e) {
-                throw new AcmeTpmException("Unable to generate URI from " + accountURLProp);
+            // } catch (URISyntaxException | MalformedURLException e) {
+            //     throw new AcmeTpmException("Unable to generate URI from " + accountURL.toString() + ": " + e.getMessage());
             }
         }
 
@@ -414,13 +411,16 @@ public class AcmeTpm {
             statusStrings.add("Updated keystore alias " + domain + " with Certificate");
 
             // Get the pkcs11 URLs for the keystore alias
-            var keyPathMap = tpmProvider.getPkcs11Paths(domain);
+            var keyPathMap = tpmProvider.getKeyInformation(domain);
 
             // update the config for vHost
+            // TODO - this is apache specific - generalize it.
             if (apacheConfig.hostnameExists(domain)) {
-                apacheConfig.updateConfigForHostname(domain,
-                        keyPathMap.get("SSLCertificateFile"),
-                        keyPathMap.get("SSLCertificateKeyFile"));
+                apacheConfig.updateConfigForHostname(
+                        domain,
+                        keyPathMap.publicCertificateInformation(),
+                        keyPathMap.privateKeyInformation().orElseThrow(() -> new AcmeTpmException("Private key information not provided"))
+                );
             }
 
         } catch (IllegalStateException | AcmeTpmException e) {
@@ -651,17 +651,6 @@ public class AcmeTpm {
     }
 
     /**
-     * Returns information related to the user key
-     * 
-     * @param domainString
-     * @return a hashmap of property names and values.
-     * @throws AcmeTpmException
-     */
-    public HashMap<String, String> getUserKeyInfo() throws AcmeTpmException {
-        return tpmProvider.getKeyInfo(props.getProp("token.userAlias"));
-    }
-
-    /**
      * Returns information related to keys
      * 
      * @param domainString
@@ -704,7 +693,7 @@ public class AcmeTpm {
      * @throws AcmeTpmException
      */
     public String generateUserCSR() throws AcmeTpmException {
-        if (!hasKeyPair(props.getProp("token.userAlias"))) {
+        if (!tpmProvider.hasAlias(props.getProp("token.userAlias"))) {
             tpmProvider.addAlias(props.getProp("token.userAlias"));
         }
 
@@ -752,17 +741,6 @@ public class AcmeTpm {
             throw new AcmeTpmException(
                     "Error while attempting to get info for domain " + domainString + ": " + e.getMessage());
         }
-    }
-
-    /**
-     * Checks for a keypair associated with an alias
-     * 
-     * @param alias to check for in the TPM keystore
-     * @return true if alias exists, false otherwise
-     * @throws AcmeTpmException
-     */
-    public boolean hasKeyPair(String alias) throws AcmeTpmException {
-        return tpmProvider.hasAlias(alias);
     }
 
     /**
