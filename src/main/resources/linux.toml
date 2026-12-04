@@ -1,0 +1,9 @@
+# Platform Config directory
+configDirectory = "etc"
+
+[keystore.pkcs]
+# Token information
+tokenLabel = "acme-tpm"
+tokenPassword = "acme-tpm"
+tokenLibraryPath = "/usr/lib64/pkcs11/libtpm2_pkcs11.so"
+jcaConfigFile = "acmetpm.conf"

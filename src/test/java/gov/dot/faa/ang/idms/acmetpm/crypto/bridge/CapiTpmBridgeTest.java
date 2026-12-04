@@ -39,7 +39,7 @@ public class CapiTpmBridgeTest {
     @Test
     void shouldGenerateNonExportableTpmKeyAndSignPayload() throws Throwable {
         // Generate a TPM key using the CapiTpmBridge
-        assertDoesNotThrow(() -> CapiTpmKeystore.generateTpmKey(testAlias, testContainer, testSubjectDN), "CapiTpmBridge.generateTpmKey should not throw an exception");     
+        assertDoesNotThrow(() -> CapiTpmKeyStore.generateTpmKey(testAlias, testContainer, testSubjectDN), "CapiTpmBridge.generateTpmKey should not throw an exception");     
 
         // Determine whether key was created in User or Machine store
         KeyStore ksWithAlias = null;

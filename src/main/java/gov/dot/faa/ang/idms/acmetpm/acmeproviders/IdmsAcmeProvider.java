@@ -1,4 +1,4 @@
-package gov.dot.faa.ang.idms.acmetpm.acme;
+package gov.dot.faa.ang.idms.acmetpm.acmeproviders;
 
 import module java.base;
 
@@ -7,10 +7,8 @@ import org.shredzone.acme4j.connector.HttpConnector;
 import org.shredzone.acme4j.connector.NetworkSettings;
 import org.shredzone.acme4j.exception.AcmeProtocolException;
 import org.shredzone.acme4j.Session;
-import gov.dot.faa.ang.idms.acmetpm.PropLoader;
 
 public class IdmsAcmeProvider extends AbstractAcmeProvider {
-    PropLoader props;
     URL serverUrl;
     Session acmeSession;
     KeyPair userKeyPair;

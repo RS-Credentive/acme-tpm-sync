@@ -2,24 +2,25 @@ package gov.dot.faa.ang.idms.acmetpm.crypto.bridge;
 
 import module java.base;
 import java.util.prefs.Preferences;
-import java.security.cert.X509Certificate;
+
 
 import org.slf4j.*;
 
 import gov.dot.faa.ang.idms.acmetpm.PlatformLibraryLoader;
-import gov.dot.faa.ang.idms.acmetpm.crypto.TpmProvider;
 import gov.dot.faa.ang.idms.acmetpm.crypto.TpmProvider.KeyInformation;
 import gov.dot.faa.ang.idms.acmetpm.AcmeTpmException;
+import gov.dot.faa.ang.idms.acmetpm.ApplicationProperties.CryptoProperties;
+import gov.dot.faa.ang.idms.acmetpm.ApplicationProperties.KeyStoreProperties.CapiKeyStoreProperties;
 
 import static java.lang.foreign.ValueLayout.*;
 
-public final class CapiTpmKeystore implements TpmKeyStore {
+public final class CapiTpmKeyStore implements TpmKeyStore {
+    private static final Logger logger = LoggerFactory.getLogger(CapiTpmKeyStore.class);
     private static final Integer ERROR_BUFFER_SIZE = 1024;
-    private static final Logger logger = LoggerFactory.getLogger(CapiTpmKeystore.class);
     private final KeyStore tpmKeystore;
-    private Path tmpDllPath;
+    private static Path tmpDllPath;
 
-    public CapiTpmKeystore() throws AcmeTpmException {
+    public CapiTpmKeyStore(Optional<CapiKeyStoreProperties> capi) throws AcmeTpmException {
         try {
             if (isAdministrator()) {
                 tpmKeystore = KeyStore.getInstance("Windows-MY-LOCALMACHINE", "SunMSCAPI"); // Machine store
@@ -55,7 +56,8 @@ public final class CapiTpmKeystore implements TpmKeyStore {
      * @throws AcmeTpmException
      */
     @Override 
-    public void addAlias(String keyAlias) throws AcmeTpmException {
+    public void addAlias(String keyAlias, CryptoProperties cryptoProps) throws AcmeTpmException {
+        // TODO: Only supports EC keys right now
         try (var arena = Arena.ofConfined()) {
             var lib = SymbolLookup.libraryLookup(tmpDllPath, arena);
             var generateFunction = Linker.nativeLinker().downcallHandle(
@@ -109,6 +111,11 @@ public final class CapiTpmKeystore implements TpmKeyStore {
         } catch (Exception e) {
             return false;
         }
+    }
+
+    @Override
+    public KeyInformation getKeyInformation(String alias) throws AcmeTpmException {
+        throw new AcmeTpmException("Unimplemented method 'getKeyInformation'");
     }
 
 }

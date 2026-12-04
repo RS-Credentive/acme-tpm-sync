@@ -2,7 +2,7 @@ package gov.dot.faa.ang.idms.acmetpm;
 
 import module java.base;
 
-import gov.dot.faa.ang.idms.acmetpm.crypto.bridge.CapiTpmKeystore;
+import gov.dot.faa.ang.idms.acmetpm.crypto.bridge.CapiTpmKeyStore;
 
 public class PlatformLibraryLoader {
     private static final String DLL_PATH = "/native/windows-x86_64/WindowsHelperFunctions.dll";
@@ -18,7 +18,7 @@ public class PlatformLibraryLoader {
 
     
     private static Path createTmpDllPath() throws IOException {
-        try (var dllin = CapiTpmKeystore.class.getResourceAsStream(DLL_PATH)) {
+        try (var dllin = CapiTpmKeyStore.class.getResourceAsStream(DLL_PATH)) {
             if (dllin == null) {
                 throw new IllegalStateException("Bundled Platform dll not found.");
             }

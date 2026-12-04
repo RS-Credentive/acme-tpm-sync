@@ -19,8 +19,9 @@ import org.shredzone.acme4j.toolbox.JSON;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import gov.dot.faa.ang.idms.acmetpm.acme.IdmsAcmeProvider;
+import gov.dot.faa.ang.idms.acmetpm.acmeproviders.IdmsAcmeProvider;
 import gov.dot.faa.ang.idms.acmetpm.crypto.TpmProvider;
+import gov.dot.faa.ang.idms.acmetpm.crypto.TpmProvider.KeyInformation;
 import gov.dot.faa.ang.idms.acmetpm.webserver.apache.ApacheConfigReader;
 import gov.dot.faa.ang.idms.acmetpm.webserver.apache.ApacheChallengePublisher;
 
@@ -33,7 +34,6 @@ import gov.dot.faa.ang.idms.acmetpm.webserver.apache.ApacheChallengePublisher;
  */
 public class AcmeTpm {
     private static ApplicationProperties applicationProperties;
-    private static String tokenPassword;
     private TpmProvider tpmProvider;
     private URI caUri;
     private Session acmeSession;
@@ -49,24 +49,31 @@ public class AcmeTpm {
      * @throws AcmeTpmException
      */
     public AcmeTpm() throws AcmeTpmException {
+        // Load the property object
         logger.debug("Loading Properties");
-        // Verify the properties file
-        applicationProperties = ApplicationProperties.loadDefault();
+        applicationProperties = ApplicationProperties.cheeseIt();
+        
+        // Generate a username for the requests from this host - admin email + hostname
+        var userEmail = applicationProperties.acme().accountEmail()
+                .orElseThrow(() -> new AcmeTpmException("User email is required to create a new account."));
 
-        var applicationConfigFile = applicationProperties.applicationBaseDir().resolve("acmetpm.properties");
-
-        if (applicationConfigFile.toFile().exists()) {
-            applicationProperties = applicationProperties.updateFromFile(applicationConfigFile);
+        String hostname;
+        try {
+            hostname = InetAddress.getLocalHost().getCanonicalHostName();
+        } catch (UnknownHostException e) {
+            throw new AcmeTpmException("Unable to determine server hostname");
         }
-        logger.debug("Loading Token Password");
-        tokenPassword = applicationProperties.token().keyStorePassword().orElse(null);
 
-        // Set username
-        userIdentifier = setUserIdentifier();
+        userIdentifier = userEmail + "-" + hostname;
 
-        logger.debug("loading Keystore");
+
         // Load the TPM Keystore
-        tpmProvider = new TpmProvider(tokenPassword, applicationProperties.token().jcaConfigFile());
+        // TODO: If the tokenpassword is missing, prompt the user, or generate and store a random one.
+        logger.debug("loading Keystore");        
+        tpmProvider = new TpmProvider(
+            applicationProperties.keystore().capi(),
+            applicationProperties.keystore().pkcs()
+        );
 
         logger.debug("Loading tracked orders");
 
@@ -82,14 +89,14 @@ public class AcmeTpm {
         // Parse the EJBCA URI
         logger.debug("Parsing EJBCA URI from properties");
         try {
-            caUri = new URI(applicationProperties.acmeServerUrl().toString());
+            caUri = applicationProperties.acme().serverUrl().toURI();
         } catch (URISyntaxException e) {
-            throw new AcmeTpmException("Invalid URI provided for CA: " + applicationProperties.acmeServerUrl());
+            throw new AcmeTpmException("Invalid URI provided for CA: " + applicationProperties.acme().serverUrl().toString());
         }
 
         logger.debug("Getting customized IdmsAcmeProvider with tpm SSLContext");
         // Get our customized provider
-        AcmeProvider idmsProvider = new IdmsAcmeProvider(getSSLContext());
+        var idmsProvider = new IdmsAcmeProvider(tpmProvider.getSSLContext());
 
         logger.debug("Creating the acmeSession");
         // Create the session
@@ -144,13 +151,13 @@ public class AcmeTpm {
                 infoStrings.add("Order ID: " + id.getValue());
             }
             for (var authorization : order.getAuthorizations()) {
-                infoStrings.addAll(getAuthorationInfo(authorization));
+                infoStrings.addAll(getAuthorizationInfo(authorization));
             }
         }
         return infoStrings;
     }
 
-    private ArrayList<String> getAuthorationInfo(Authorization authorization) {
+    private ArrayList<String> getAuthorizationInfo(Authorization authorization) {
         var authorizationInfoStrings = new ArrayList<String>();
         authorizationInfoStrings.add("AUTHORIZATION");
         authorizationInfoStrings.add("Status: " + authorization.getStatus());
@@ -200,23 +207,24 @@ public class AcmeTpm {
     private Account getUserAccount() throws AcmeTpmException {
         // TODO: Not sure this is quite correct - especially the round trip to login
         // and retrieve the account from the URL. Expensive!
-        URL accountURL = applicationProperties.acme().accountURL().orElse(null);
         Account userAccount;
 
-        if (accountURL == null) {
-            String userEmail = applicationProperties.acme().acmeUserEmail()
-                .orElseThrow(() -> new AcmeTpmException("User email is required to create a new account."));
+        if (applicationProperties.acme().accountURL().isEmpty()) {
+            String userEmail = applicationProperties.acme().accountEmail().orElseThrow(
+                    () -> new AcmeTpmException("User email is required to create a new account.")
+                );
             userAccount = requestAcmeAccount(userEmail);
-            applicationProperties.acme().setAccountURL(userAccount.getLocation());
-        } else {
-            try {
-                Login login = acmeSession.login(accountURL, tpmProvider.getUserKeyPair());
-                return login.getAccount();
-            // } catch (URISyntaxException | MalformedURLException e) {
-            //     throw new AcmeTpmException("Unable to generate URI from " + accountURL.toString() + ": " + e.getMessage());
+            if(userAccount.getLocation() instanceof URL accountURl) {
+                applicationProperties = applicationProperties.updateAcmeAccountUrl(accountURl);
+            } else {
+                throw new AcmeTpmException("Got invalid Account URL from ACME server: " + userAccount.getLocation());
             }
+        } else {
+            Login login = acmeSession.login(
+                applicationProperties.acme().accountURL().get(), 
+                tpmProvider.getUserKeyPair());
+            return login.getAccount();
         }
-
         return userAccount;
     }
 
@@ -410,8 +418,9 @@ public class AcmeTpm {
             tpmProvider.updateCertificate(domain, certificate);
             statusStrings.add("Updated keystore alias " + domain + " with Certificate");
 
-            // Get the pkcs11 URLs for the keystore alias
-            var keyPathMap = tpmProvider.getKeyInformation(domain);
+            // Get the KeyInformat for the keystore alias to update the web server configuration 
+            var keyInfo = tpmProvider.getKeyInformation(domain);   
+ 
 
             // update the config for vHost
             // TODO - this is apache specific - generalize it.
@@ -647,7 +656,7 @@ public class AcmeTpm {
      * @throws AcmeTpmException
      */
     public boolean userKeyExists() throws AcmeTpmException {
-        return tpmProvider.hasAlias(props.getProp("token.userAlias"));
+        return tpmProvider.hasAlias(applicationProperties.keystore().acmeAccountKeyAlias());
     }
 
     /**
@@ -661,29 +670,7 @@ public class AcmeTpm {
         return tpmProvider.getKeyInfo(domainString);
     }
 
-    /**
-     * Generate a username for requests from this host - admin email + hostname
-     * @return Calculated username
-     * @throws AcmeTpmException
-     */
-    private String setUserIdentifier() throws AcmeTpmException {
-        // get email or throw an exception
-        var userEmail = props.getProp("acme.userEmail");
-        if (userEmail == null) {
-            throw new AcmeTpmException("User Email not set");
-        }
 
-        // hostname
-        String hostname;
-        try {
-            hostname = InetAddress.getLocalHost().getCanonicalHostName();
-        } catch (UnknownHostException e) {
-            throw new AcmeTpmException("Unable to determine server hostname");
-        }
-
-        // TODO: Check for existing cert with this name...
-        return userEmail + "-" + hostname;
-    }
 
     /**
      * Generates a CSR for the userKeyPair and returns it as a PEM encoded string.
@@ -839,16 +826,5 @@ public class AcmeTpm {
             throw new AcmeTpmException("Error getting expiration dates from TPM backed token: " + e.getMessage());
         }
 
-    }
-
-    /**
-     * Returns an SSLContext from the tpmProvider. Used for client authenticated SSL
-     * connections to the ACME server
-     * 
-     * @return an SSL context which will leverage the TPM backed keys.
-     * @throws AcmeTpmException if the SSL Context cannot be created
-     */
-    public SSLContext getSSLContext() throws AcmeTpmException {
-        return tpmProvider.getSSLContext(Path.of(props.getProp("token.truststore")));
     }
 }
