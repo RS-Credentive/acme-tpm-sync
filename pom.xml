@@ -16,6 +16,7 @@
     <maven-surefire-plugin.version>3.6.1</maven-surefire-plugin.version>
     <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
     <maven-javadoc-plugin.version>3.12.0</maven-javadoc-plugin.version>
+    <error-prone.version>2.53.0</error-prone.version>
     <!-- JaCoCo thresholds. Increase gradually as you add tests. -->
     <jacoco.unit-tests.limit.instruction-ratio>0%</jacoco.unit-tests.limit.instruction-ratio>
     <jacoco.unit-tests.limit.branch-ratio>0%</jacoco.unit-tests.limit.branch-ratio>
@@ -32,37 +33,31 @@
   </repositories>
 
   <dependencyManagement>
-    <dependencies>
-      <dependency>
-        <groupId>org.slf4j</groupId>
-        <artifactId>slf4j-api</artifactId>
-        <version>2.0.20</version>
-      </dependency>
-    </dependencies>
+  <dependencies>
+    <dependency>
+      <groupId>tools.jackson</groupId>
+      <artifactId>jackson-bom</artifactId>
+      <version>3.1.9</version>
+      <scope>import</scope>
+      <type>pom</type>
+    </dependency>
+  </dependencies>
   </dependencyManagement>
 
   <dependencies>
-
     <dependency>
-      <groupId>com.moandjiezana.toml</groupId>
-      <artifactId>toml4j</artifactId>
-      <version>0.7.2</version>
+      <groupId>tools.jackson.core</groupId>
+      <artifactId>jackson-databind</artifactId>
     </dependency>
-
-
+    <dependency>
+      <groupId>tools.jackson.dataformat</groupId>
+      <artifactId>jackson-dataformat-toml</artifactId>
+    </dependency>
     <dependency>
       <groupId>org.jspecify</groupId>
       <artifactId>jspecify</artifactId>
       <version>1.0.1</version>
     </dependency>
-
-
-    <dependency>
-      <groupId>com.google.code.gson</groupId>
-      <artifactId>gson</artifactId>
-      <version>2.14.0</version>
-    </dependency>
-
     <dependency>
       <groupId>com.googlecode.lanterna</groupId>
       <artifactId>lanterna</artifactId>
@@ -71,7 +66,7 @@
     <dependency>
       <groupId>org.slf4j</groupId>
       <artifactId>slf4j-simple</artifactId>
-      <version>2.0.12</version>
+      <version>2.0.20</version>
     </dependency>
     <dependency>
       <groupId>info.picocli</groupId>
@@ -107,11 +102,6 @@
       <artifactId>augeas</artifactId>
       <version>0.0.2</version>
     </dependency>
-    <dependency>
-      <groupId>org.json</groupId>
-      <artifactId>json</artifactId>
-      <version>20260814</version>
-    </dependency>
   </dependencies>
 
   <build>
@@ -130,27 +120,25 @@
         <artifactId>maven-compiler-plugin</artifactId>
         <version>3.11.0</version>
         <configuration>
-          <source>25</source>
-          <target>25</target>
           <encoding>UTF-8</encoding>
           <compilerArgs>
             <arg>-XDcompilePolicy=simple</arg>
             <arg>--should-stop=ifError=FLOW</arg>
             <arg>-Xplugin:ErrorProne</arg>
-            <arg>-XepOpt:NullAway:AnnotatedPackages=gov.dot.faa.ang.idms</arg>
+            <!-- <arg>-XepOpt:NullAway:AnnotatedPackages=gov.dot.faa.ang.idms</arg> -->
             <arg>-XepOpt:NullAway:OnlyNullMarked=true</arg>
           </compilerArgs>
           <annotationProcessorPaths>
             <path>
               <groupId>com.google.errorprone</groupId>
               <artifactId>error_prone_core</artifactId>
-              <version>${error-prone.version}</version>
+              <version>2.53.0</version>
             </path>
-            <!-- Other annotation processors go here.
-
-            If 'annotationProcessorPaths' is set, processors will no longer be
-            discovered on the regular -classpath; see also 'Using Error Prone
-            together with other annotation processors' below. -->
+            <path>
+              <groupId>com.uber.nullaway</groupId>
+              <artifactId>nullaway</artifactId>
+              <version>0.14.4</version>
+            </path>
           </annotationProcessorPaths>
         </configuration>
       </plugin>
@@ -309,7 +297,7 @@
         <configuration>
           <archive>
             <manifest>
-              <mainClass>gov.dot.faa.ang.idms.App</mainClass>
+              <mainClass>gov.dot.faa.ang.idms.acmetpm.Main</mainClass>
             </manifest>
           </archive>
           <descriptorRefs>

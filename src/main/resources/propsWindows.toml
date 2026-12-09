@@ -1,2 +1,2 @@
 # Platform Config Directory (actually an environment variable)
-configDirectory:    ProgramData
+applicationBaseDir = "ProgramData"

@@ -9,9 +9,9 @@ import java.security.cert.CertificateException;
 import org.slf4j.*;
 
 import gov.dot.faa.ang.idms.acmetpm.AcmeTpmException;
-import gov.dot.faa.ang.idms.acmetpm.ApplicationProperties.CryptoProperties;
-import gov.dot.faa.ang.idms.acmetpm.ApplicationProperties.KeyStoreProperties;
-import gov.dot.faa.ang.idms.acmetpm.crypto.bridge.*;
+import gov.dot.faa.ang.idms.acmetpm.config.ApplicationProperties.CryptoProperties;
+import gov.dot.faa.ang.idms.acmetpm.config.ApplicationProperties.KeyStoreProperties;
+import gov.dot.faa.ang.idms.acmetpm.crypto.keystore.*;
 
 public class TpmProvider {
     private static final Logger logger = LoggerFactory.getLogger(TpmProvider.class);
@@ -115,7 +115,6 @@ public class TpmProvider {
         }
     }
 
-
     public SSLContext getSSLContext() throws AcmeTpmException {
         try {
             // Generate the KMF from the tpmKeystore
@@ -161,5 +160,7 @@ public class TpmProvider {
             throw new AcmeTpmException(e.getMessage());
         }
     }
+
+
 
 }

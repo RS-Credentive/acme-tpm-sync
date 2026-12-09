@@ -2,6 +2,7 @@ package gov.dot.faa.ang.idms.acmetpm;
 
 import module java.base;
 
+import org.jspecify.annotations.NonNull;
 import org.shredzone.acme4j.Account;
 import org.shredzone.acme4j.AccountBuilder;
 import org.shredzone.acme4j.Authorization;
@@ -14,12 +15,14 @@ import org.shredzone.acme4j.Session;
 import org.shredzone.acme4j.challenge.Challenge;
 import org.shredzone.acme4j.challenge.Http01Challenge;
 import org.shredzone.acme4j.exception.AcmeException;
-import org.shredzone.acme4j.provider.AcmeProvider;
 import org.shredzone.acme4j.toolbox.JSON;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import gov.dot.faa.ang.idms.acmetpm.acmeproviders.IdmsAcmeProvider;
+import gov.dot.faa.ang.idms.acmetpm.config.ApplicationProperties;
+import gov.dot.faa.ang.idms.acmetpm.config.DomainTracker;
+import gov.dot.faa.ang.idms.acmetpm.crypto.CertificateUtility;
 import gov.dot.faa.ang.idms.acmetpm.crypto.TpmProvider;
 import gov.dot.faa.ang.idms.acmetpm.crypto.TpmProvider.KeyInformation;
 import gov.dot.faa.ang.idms.acmetpm.webserver.apache.ApacheConfigReader;
@@ -35,11 +38,15 @@ import gov.dot.faa.ang.idms.acmetpm.webserver.apache.ApacheChallengePublisher;
 public class AcmeTpm {
     private static ApplicationProperties applicationProperties;
     private TpmProvider tpmProvider;
+    private CertificateUtility certUtility;
     private URI caUri;
     private Session acmeSession;
     private Account acmeUserAccount;
     private ApacheConfigReader apacheConfig;
-    private static String userIdentifier;
+    private List<DomainTracker> managedDomains;
+
+    public enum OS {Windows, Linux}
+    public OS os;
 
     private static final Logger logger = LoggerFactory.getLogger(AcmeTpm.class);
 
@@ -49,38 +56,51 @@ public class AcmeTpm {
      * @throws AcmeTpmException
      */
     public AcmeTpm() throws AcmeTpmException {
+        // Figure out what we're Running on
+        var osStr = System.getProperty("os.name").toLowerCase();
+        if (osStr.contains("win")) {
+            os = OS.Windows;
+        } else if (osStr.contains("linux")) {
+            os = OS.Linux;
+        } else {
+            throw new AcmeTpmException("Not running on Windows or Linux");
+        }
         // Load the property object
         logger.debug("Loading Properties");
-        applicationProperties = ApplicationProperties.cheeseIt();
-        
-        // Generate a username for the requests from this host - admin email + hostname
-        var userEmail = applicationProperties.acme().accountEmail()
-                .orElseThrow(() -> new AcmeTpmException("User email is required to create a new account."));
+        applicationProperties = ApplicationProperties.cheeseIt(); // TODO: FIX!
 
-        String hostname;
-        try {
-            hostname = InetAddress.getLocalHost().getCanonicalHostName();
-        } catch (UnknownHostException e) {
-            throw new AcmeTpmException("Unable to determine server hostname");
-        }
-
-        userIdentifier = userEmail + "-" + hostname;
-
+        // Initialize the managed Domain Lists and fetch from local configuration store
+        // TODO: This should be loaded from an on disk serialized record.
+        logger.debug("Loading managed domain list.");
+        managedDomains = List.of();
 
         // Load the TPM Keystore
         // TODO: If the tokenpassword is missing, prompt the user, or generate and store a random one.
         logger.debug("loading Keystore");        
-        tpmProvider = new TpmProvider(
-            applicationProperties.keystore().capi(),
-            applicationProperties.keystore().pkcs()
-        );
+        tpmProvider = new TpmProvider(applicationProperties.keystore());
 
         logger.debug("Loading tracked orders");
+    }
 
+    public AcmeTpm(@NonNull String email) throws AcmeTpmException {
+        // Load the property object
+        logger.debug("Loading Properties");
+        applicationProperties = ApplicationProperties.cheeseIt(); // TODO: FIX!
+
+        // If the email Optional is empty, update the property with a new value
+        if (applicationProperties.acme().accountEmail().isEmpty()) {
+            applicationProperties = applicationProperties.withNewAccountEmail(email);
+        } else {
+            // Otherwise, if the email matches what we provided, just ignore it. 
+            // If it exists and is different, throw an error.
+            applicationProperties.acme().accountEmail()
+                .filter(email::equalsIgnoreCase) // The value is present and matches the current email.
+                .orElseThrow(() -> new AcmeTpmException("A value was provided but doesn't match the current value."));
+        }
     }
 
     /**
-     * Second part of initializer for AcmeTpm. Requires that the User ke and cert
+     * Second part of initializer for AcmeTpm. Requires that the User key and cert
      * are present
      * 
      * @throws AcmeTpmException
@@ -109,6 +129,14 @@ public class AcmeTpm {
         logger.debug("Reading the Apache Configuration");
         // Read the apache configuration
         apacheConfig = new ApacheConfigReader();
+    }
+
+    public void setAccountID() throws AcmeTpmException {
+
+    }
+
+    public List<DomainTracker> listManagedDomains() throws AcmeTpmException {
+        return managedDomains;
     }
 
     /**
@@ -187,8 +215,8 @@ public class AcmeTpm {
     public HashMap<String, String> testAcmeConnection() throws AcmeTpmException {
         HashMap<String, String> metadataProps = new HashMap<>();
         try {
-            Metadata acmeMeta = acmeSession.getMetadata();
-            JSON metadataJson = acmeMeta.getJSON();
+            Metadata acmeMetadata = acmeSession.getMetadata();
+            JSON metadataJson = acmeMetadata.getJSON();
             for (String key : metadataJson.keySet()) {
                 metadataProps.put(key, metadataJson.get(key).asString());
             }
@@ -198,8 +226,23 @@ public class AcmeTpm {
         }
     }
 
+    private Account createUserAccount(String email, String eabKid, String eabKey) throws AcmeTpmException {
+        AccountBuilder accountBuilder = new AccountBuilder()
+            .agreeToTermsOfService()
+            .withKeyIdentifier(eabKid, eabKey)
+            .useKeyPair(tpmProvider.getUserKeyPair())
+            .addEmail(email);
+
+        try {
+            Account account = accountBuilder.create(acmeSession);
+            return account;
+        } catch (AcmeException e) {
+            throw new AcmeTpmException("Unable to create account: " + e.getMessage());
+        }
+    }
+
     /**
-     * Gets or creates the user account
+     * Gets the user account
      * 
      * @return
      * @throws AcmeTpmException
@@ -215,7 +258,7 @@ public class AcmeTpm {
                 );
             userAccount = requestAcmeAccount(userEmail);
             if(userAccount.getLocation() instanceof URL accountURl) {
-                applicationProperties = applicationProperties.updateAcmeAccountUrl(accountURl);
+                applicationProperties = applicationProperties.withNewAcmeAccountUrl(accountURl);
             } else {
                 throw new AcmeTpmException("Got invalid Account URL from ACME server: " + userAccount.getLocation());
             }
@@ -236,7 +279,7 @@ public class AcmeTpm {
      * @return an Account object representing the user account
      * @throws AcmeTpmException
      */
-    private Account requestAcmeAccount(String email) throws AcmeTpmException {
+    public Account requestAcmeAccount(String email) throws AcmeTpmException {
         AccountBuilder accountBuilder = new AccountBuilder()
                 .agreeToTermsOfService()
                 .useKeyPair(tpmProvider.getUserKeyPair());
@@ -372,7 +415,7 @@ public class AcmeTpm {
         for (var identifier : orderIdentifiers) {
             if (tpmProvider.hasAlias(identifier.getValue())) {
                 domain = identifier.getValue();
-                domainCSR = tpmProvider.getCertRequestDER(domain, null, false);
+                domainCSR = certUtility.getRequestForOrder(domain, tpmProvider.getKeyPair(domain));
             }
         }
 
@@ -427,8 +470,8 @@ public class AcmeTpm {
             if (apacheConfig.hostnameExists(domain)) {
                 apacheConfig.updateConfigForHostname(
                         domain,
-                        keyPathMap.publicCertificateInformation(),
-                        keyPathMap.privateKeyInformation().orElseThrow(() -> new AcmeTpmException("Private key information not provided"))
+                        keyInfo.publicCertificateInformation(),
+                        keyInfo.privateKeyInformation().orElseThrow(() -> new AcmeTpmException("Private key information not provided"))
                 );
             }
 
@@ -659,44 +702,6 @@ public class AcmeTpm {
         return tpmProvider.hasAlias(applicationProperties.keystore().acmeAccountKeyAlias());
     }
 
-    /**
-     * Returns information related to keys
-     * 
-     * @param domainString
-     * @return
-     * @throws AcmeTpmException
-     */
-    public HashMap<String, String> getKeyInfo(String domainString) throws AcmeTpmException {
-        return tpmProvider.getKeyInfo(domainString);
-    }
-
-
-
-    /**
-     * Generates a CSR for the userKeyPair and returns it as a PEM encoded string.
-     * 
-     * @param keyPairAlias - the alias of the keypair for which to generate the CSR
-     * @return PEM encoded String representing the CSR.
-     * @throws AcmeTpmException
-     */
-    public String generateUserCSR() throws AcmeTpmException {
-        if (!tpmProvider.hasAlias(props.getProp("token.userAlias"))) {
-            tpmProvider.addAlias(props.getProp("token.userAlias"));
-        }
-
-
-        return tpmProvider.getCertRequestPEM(props.getProp("token.userAlias"), userIdentifier, true);
-    }
-
-    /**
-     * Updates the certificate associated with the Acme User account
-     * 
-     * @param certPEM
-     * @throws AcmeTpmException
-     */
-    public void updateUserCert(String certPEM) throws AcmeTpmException {
-        tpmProvider.updateCertificatePEM(props.getProp("token.userAlias"), certPEM);
-    }
 
     /**
      * Updates the certificate associated with a domain
@@ -709,6 +714,14 @@ public class AcmeTpm {
         tpmProvider.updateCertificate(domain, cert.getCertificate());
     }
 
+    public KeyInformation getUseKeyInfo() throws AcmeTpmException {
+        var alias = applicationProperties.keystore().acmeAccountKeyAlias();
+        if (!tpmProvider.hasAlias(alias)) {
+            throw new AcmeTpmException("No Account Key Found. Checked for alias " +  alias);
+        }
+        return tpmProvider.getKeyInformation(alias);
+    }
+
     /**
      * Prints information about the keypairs and certificats for one of the domains
      * under management
@@ -716,14 +729,12 @@ public class AcmeTpm {
      * @param domainString - a string representing a domain, usually a hostname
      * @return keys and information related to the keys
      */
-    public HashMap<String, String> getDomainInfo(String domainString) throws AcmeTpmException {
-        try {
-            if (tpmProvider.hasAlias(domainString)) {
-                return tpmProvider.getKeyInfo(domainString);
-            } else {
-                // return an empty hashmap
-                return new HashMap<String, String>();
+    public KeyInformation getDomainInfo(String domainString) throws AcmeTpmException {
+        if (!tpmProvider.hasAlias(domainString)) {
+                throw new AcmeTpmException("Did not find any keys for " + domainString);
             }
+        try {
+            return tpmProvider.getKeyInformation(domainString);
         } catch (AcmeTpmException e) {
             throw new AcmeTpmException(
                     "Error while attempting to get info for domain " + domainString + ": " + e.getMessage());
@@ -756,7 +767,7 @@ public class AcmeTpm {
     public void addDomain(String domain) throws AcmeTpmException {
         try {
             logger.debug("Adding alias for domain " + domain);
-            tpmProvider.addAlias(domain);
+            tpmProvider.addAlias(domain, applicationProperties.crypto());
 
             // Trick here - when InetAdress parses an IP, the string start with "/",
             // otherwise it doesn't
@@ -803,7 +814,7 @@ public class AcmeTpm {
         // if expiration date is not set, set it to the default configured in properties
         try {
             if (expirationDate == null) {
-                int renewalLimit = Integer.valueOf(props.getProp("domains.renewalLimit"));
+                int renewalLimit = applicationProperties.acme().renewalWindowDays();
                 expirationDate = Date.from(Instant.now().plus(Duration.ofDays(renewalLimit)));
             }
         } catch (NumberFormatException e) {

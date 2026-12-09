@@ -4,19 +4,22 @@ import module java.base;
 import java.security.cert.X509Certificate;
 import java.security.cert.CertificateException;
 
+import org.bouncycastle.asn1.ASN1ObjectIdentifier;
 import org.bouncycastle.asn1.x500.*;
 import org.bouncycastle.asn1.x500.style.BCStyle;
 import org.bouncycastle.asn1.x509.*;
 import org.bouncycastle.cert.X509CertificateHolder;
 import org.bouncycastle.cert.X509v3CertificateBuilder;
 import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter;
+import org.bouncycastle.pkcs.PKCS10CertificationRequest;
+import org.bouncycastle.pkcs.jcajce.JcaPKCS10CertificationRequestBuilder;
 import org.bouncycastle.operator.OperatorCreationException;
 import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import gov.dot.faa.ang.idms.acmetpm.AcmeTpmException;
-import gov.dot.faa.ang.idms.acmetpm.ApplicationProperties;
+import gov.dot.faa.ang.idms.acmetpm.config.ApplicationProperties;
 
 public class CertificateUtility {
     private static final Logger logger = LoggerFactory.getLogger(CertificateUtility.class);
@@ -102,42 +105,55 @@ public class CertificateUtility {
     //     }
     // }
 
+    public byte[] getRequestForOrder(String domain, KeyPair keypair) throws AcmeTpmException {
+        var request = createCertRequest(keypair, domain, true);
+        
+        try {
+            return request.getEncoded();
+        } catch (IOException e) {
+            throw new AcmeTpmException("Failed to create a Certificate Request: " + e.getMessage());
+        }
+
+    }
+
     
-    // /**
-    //  * Generates a PKCS10 Certificate request and returns it to the caller.
-    //  * @param alias - the alias corresponding to the keypair for which the request will be generated.
-    //  * @return Signed Certificate Request
-    //  * @throws AcmeTpmException
-    //  */
-    // private PKCS10CertificationRequest createCertRequest(KeyPair keyPair, String commonName, boolean includeBaseDN) throws AcmeTpmException {
-    //     logger.debug("Attempting to build CSR for {}", commonName);
+    /**
+     * Generates a PKCS10 Certificate request and returns it to the caller.
+     * @param alias - the alias corresponding to the keypair for which the request will be generated.
+     * @return Signed Certificate Request
+     * @throws AcmeTpmException
+     */
+    private PKCS10CertificationRequest createCertRequest(KeyPair keyPair, String commonName, boolean includeBaseDN) throws AcmeTpmException {
+        logger.debug("Attempting to build CSR for {}", commonName);
 
-    //     // Build the distinguished name 
-    //     var distinguishedNameBuilder = new X500NameBuilder(BCStyle.INSTANCE);
-    //     distinguishedNameBuilder.addRDN(BCStyle.CN, commonName);
-    //     logger.debug("Built SubjectDN of {}", distinguishedNameBuilder.build().toString());
+        // Build the distinguished name 
+        var distinguishedNameBuilder = new X500NameBuilder(BCStyle.INSTANCE);
+        distinguishedNameBuilder.addRDN(BCStyle.CN, commonName);
+        logger.debug("Built SubjectDN of {}", distinguishedNameBuilder.build().toString());
 
-    //     // Build subjectAltName
-    //     var subjectAlternativeName = new GeneralNamesBuilder().addName(new GeneralName(GeneralName.rfc822Name, commonName)).build();
-    //     logger.debug("Built SAN of {}", subjectAlternativeName.toString());
+        // Build subjectAltName
+        var subjectAlternativeName = new GeneralNamesBuilder().addName(new GeneralName(GeneralName.rfc822Name, commonName)).build();
+        logger.debug("Built SAN of {}", subjectAlternativeName.toString());
 
-    //     // Add Cert Policy OID
-    //     var medDevHwOID = "1.3.27.16.1.1.0.8";
-    //     PolicyInformation policyInformation = new PolicyInformation(new ASN1ObjectIdentifier(medDevHwOID));
-    //     CertificatePolicies certificatePolicies = new CertificatePolicies(policyInformation);
+        // Add Cert Policy OID
+        var medDevHwOID = "1.3.27.16.1.1.0.8";
+        PolicyInformation policyInformation = new PolicyInformation(new ASN1ObjectIdentifier(medDevHwOID));
+        CertificatePolicies certificatePolicies = new CertificatePolicies(policyInformation);
 
-    //     try {
-    //         PKCS10CertificationRequest request = new JcaPKCS10CertificationRequestBuilder(
-    //                 distinguishedNameBuilder.build(),
-    //                 keyPair.getPublic()
-    //             )
-    //             .addAttribute(Extension.subjectAlternativeName, subjectAlternativeName)
-    //             .addAttribute(Extension.certificatePolicies, certificatePolicies)
-    //             .build(new JcaContentSignerBuilder(CERT_SIG_ALG).build(keyPair.getPrivate()));
-    //         return request;
-    //     } catch (OperatorCreationException e) {
-    //         throw new AcmeTpmException("Unable to create certificate request for " + alias + ": " + e.getMessage());
-    //     }
-    // }
+        try {
+            PKCS10CertificationRequest request = new JcaPKCS10CertificationRequestBuilder(
+                    distinguishedNameBuilder.build(),
+                    keyPair.getPublic()
+                )
+                .addAttribute(Extension.subjectAlternativeName, subjectAlternativeName)
+                .addAttribute(Extension.certificatePolicies, certificatePolicies)
+                .build(
+                    new JcaContentSignerBuilder(cryptoProperties.certSigAlgorithm()).build(keyPair.getPrivate())
+                );
+            return request;
+        } catch (OperatorCreationException e) {
+            throw new AcmeTpmException("Unable to create certificate request for " + commonName + ": " + e.getMessage());
+        }
+    }
 
 }

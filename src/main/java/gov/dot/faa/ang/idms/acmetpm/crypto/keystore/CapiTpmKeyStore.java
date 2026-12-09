@@ -1,4 +1,4 @@
-package gov.dot.faa.ang.idms.acmetpm.crypto.bridge;
+package gov.dot.faa.ang.idms.acmetpm.crypto.keystore;
 
 import module java.base;
 import java.util.prefs.Preferences;
@@ -7,10 +7,10 @@ import java.util.prefs.Preferences;
 import org.slf4j.*;
 
 import gov.dot.faa.ang.idms.acmetpm.PlatformLibraryLoader;
+import gov.dot.faa.ang.idms.acmetpm.config.ApplicationProperties.CryptoProperties;
+import gov.dot.faa.ang.idms.acmetpm.config.ApplicationProperties.KeyStoreProperties.CapiKeyStoreProperties;
 import gov.dot.faa.ang.idms.acmetpm.crypto.TpmProvider.KeyInformation;
 import gov.dot.faa.ang.idms.acmetpm.AcmeTpmException;
-import gov.dot.faa.ang.idms.acmetpm.ApplicationProperties.CryptoProperties;
-import gov.dot.faa.ang.idms.acmetpm.ApplicationProperties.KeyStoreProperties.CapiKeyStoreProperties;
 
 import static java.lang.foreign.ValueLayout.*;
 

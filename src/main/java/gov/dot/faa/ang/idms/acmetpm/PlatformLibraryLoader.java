@@ -2,7 +2,7 @@ package gov.dot.faa.ang.idms.acmetpm;
 
 import module java.base;
 
-import gov.dot.faa.ang.idms.acmetpm.crypto.bridge.CapiTpmKeyStore;
+import gov.dot.faa.ang.idms.acmetpm.crypto.keystore.CapiTpmKeyStore;
 
 public class PlatformLibraryLoader {
     private static final String DLL_PATH = "/native/windows-x86_64/WindowsHelperFunctions.dll";

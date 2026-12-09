@@ -1,25 +1,16 @@
-package gov.dot.faa.ang.idms.acmetpm.crypto.bridge;
+package gov.dot.faa.ang.idms.acmetpm.crypto.keystore;
 
 import module java.base;
 
 import java.security.cert.X509Certificate;
 import java.security.cert.CertificateException;
 
-import org.bouncycastle.asn1.x500.X500Name;
-import org.bouncycastle.asn1.x500.X500NameBuilder;
-import org.bouncycastle.asn1.x500.style.BCStyle;
-import org.bouncycastle.asn1.x509.SubjectPublicKeyInfo;
-import org.bouncycastle.cert.X509CertificateHolder;
-import org.bouncycastle.cert.X509v3CertificateBuilder;
-import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter;
-import org.bouncycastle.operator.OperatorCreationException;
-import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import gov.dot.faa.ang.idms.acmetpm.AcmeTpmException;
-import gov.dot.faa.ang.idms.acmetpm.ApplicationProperties.CryptoProperties;
-import gov.dot.faa.ang.idms.acmetpm.ApplicationProperties.KeyStoreProperties.PkcsKeyStoreProperties;
+import gov.dot.faa.ang.idms.acmetpm.config.ApplicationProperties.CryptoProperties;
+import gov.dot.faa.ang.idms.acmetpm.config.ApplicationProperties.KeyStoreProperties.PkcsKeyStoreProperties;
 import gov.dot.faa.ang.idms.acmetpm.crypto.CertificateUtility;
 import gov.dot.faa.ang.idms.acmetpm.crypto.TpmProvider.KeyInformation;
 

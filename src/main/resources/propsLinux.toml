@@ -1,5 +1,5 @@
 # Platform Config directory
-configDirectory = "etc"
+applicationBaseDir = "etc"
 
 [keystore.pkcs]
 # Token information
