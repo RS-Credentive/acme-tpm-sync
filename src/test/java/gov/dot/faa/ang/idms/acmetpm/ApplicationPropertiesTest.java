@@ -4,6 +4,7 @@ import module java.base;
 
 import gov.dot.faa.ang.idms.acmetpm.AcmeTpm.OS;
 import gov.dot.faa.ang.idms.acmetpm.config.ApplicationProperties;
+import gov.dot.faa.ang.idms.acmetpm.config.ApplicationProperties.KeyStoreProperties.PlatformKeyStoreProperties;
 import gov.dot.faa.ang.idms.acmetpm.config.ApplicationProperties.KeyStoreProperties.CapiKeyStoreProperties;
 import gov.dot.faa.ang.idms.acmetpm.config.ApplicationProperties.KeyStoreProperties.PkcsKeyStoreProperties;
 import tools.jackson.core.JacksonException;
@@ -64,7 +65,7 @@ public class ApplicationPropertiesTest {
         Assertions.assertInstanceOf(String.class, keyStore.acmeAccountKeyAlias());
         Assertions.assertInstanceOf(String.class, keyStore.trustStoreFile());
         Assertions.assertInstanceOf(String.class, keyStore.trustStorePassword());
-        Assertions.assertInstanceOf(Optional.class, keyStore.pkcs());
+        Assertions.assertInstanceOf(PlatformKeyStoreProperties.class, keyStore.platformKeyStore());
         
         keyStore.pkcs().ifPresent(value -> Assertions.assertInstanceOf(PkcsKeyStoreProperties.class, value));
 

@@ -91,20 +91,6 @@ public class CertificateUtility {
         }
     }
 
-    // private Extensions getCertPoliciesExtension() throws AcmeTpmException {
-    //     var idmsCertPolicies = new CertificatePolicies(
-    //         new PolicyInformation(new ASN1ObjectIdentifier(MED_DEV_HW_OID))
-    //     );
-
-    //     var extGen = new ExtensionsGenerator();
-    //     try {
-    //         extGen.addExtension(Extension.certificatePolicies, false, idmsCertPolicies);
-    //         return extGen.generate();
-    //     } catch (IOException e) {
-    //         throw new AcmeTpmException("Unable to generate certificate Policy Extension.");
-    //     }
-    // }
-
     public byte[] getRequestForOrder(String domain, KeyPair keypair) throws AcmeTpmException {
         var request = createCertRequest(keypair, domain, true);
         
