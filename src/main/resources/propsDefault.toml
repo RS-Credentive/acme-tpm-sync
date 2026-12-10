@@ -1,0 +1,29 @@
+# Store platform independent application properties here.  
+# This file is loaded by the application at startup and used to configure the application.
+# It should not be updated by the users - updates to this file will be distributed in an updated package
+
+# The name of the directory where application data is stored (under /etc or %ProgramData%)
+applicationBaseDir = "AcmeTpm"
+
+[acme]
+# URL for the ACME Servers - Override not permitted
+serverUrl = "https://acme.npe-idms.faa.gov/ejbca/acme"
+
+[keystore]
+# default alias for the account keypair
+acmeAccountKeyAlias = "userKeyPair"
+
+# default trust store filename
+trustStoreFile = "idmsTrustStore.p12"
+
+[domains]
+# The number of days left in a certificate lifecycle when it should be renewed
+renewalLimit = 90
+
+[crypto]
+# Default cryptographic settings for the application.
+keypairAlgorithm = "EC"
+certSigAlgorithm = "SHA256withECDSA"
+ecParameterSpec = "secp256r1"
+# if using RSA
+# rsaKeySize = 2048

@@ -1,7 +1,7 @@
-package gov.dot.faa.ang.idms.acmetpm.crypto.bridge;
+package gov.dot.faa.ang.idms.acmetpm.crypto.keystore;
 
 import gov.dot.faa.ang.idms.acmetpm.AcmeTpmException;
-import gov.dot.faa.ang.idms.acmetpm.PropLoader;
+import gov.dot.faa.ang.idms.acmetpm.config.ApplicationProperties.KeyStoreProperties.PkcsKeyStoreProperties;
 import gov.dot.faa.ang.idms.acmetpm.crypto.TpmProvider.KeyInformation;
 
 import module java.base;
@@ -19,57 +19,9 @@ import org.slf4j.LoggerFactory;
  * public key: "pkcs11:model=NitroTPM;manufacturer=AMZN;serial=0000000000000000;token=label;id=%75%73%65%72%4B%65%79%50%61%69%72;object=userKeyPair;type=cer"
  */
 public final class Pkcs11PathUtil {
-
     private static final Logger logger = LoggerFactory.getLogger(Pkcs11PathUtil.class);
-
-    PropLoader props = new PropLoader();
-    private final String label = props.getProp("token.label");
-    private final String p11LibraryPath = props.getProp("token.libraryPath");
+    private final CK_TOKEN_INFO ckTokenInfo;
     private final Long acmeSlotID;
-    private final Pkcs11PathElements pathElements;
-
-    /**
-     * Constructer
-     * @param Accepts a string representing the key ID
-     */
-    public Pkcs11PathUtil(String keyIDString) throws AcmeTpmException {        
-        
-        initialize();
-        
-        acmeSlotID = acmeSlot();
-
-        if (acmeSlotID != null) {
-            pathElements = Pkcs11PathElements.build(acmeSlotID, keyIDString);
-        } else {
-            throw new AcmeTpmException("Unable to find token for acme. Expecting label " + this.label + ".");
-        }
-    }
-
-    public void initialize() {
-        try {
-            C.NATIVE = new JNA(p11LibraryPath);
-            CE.Initialize();
-        } catch (CKRException e) {
-            logger.debug("Ignoring non-fatal error CRYPTOKI_ALREADY_INITIALIZED");
-        }
-    }
-
-    
-    private long acmeSlot() {
-        // Get list of slots
-        long[] slotList = CE.GetSlotList(true);
-
-        // Iterate through the slots
-        CK_SLOT_INFO cksInfo = new CK_SLOT_INFO();
-        for (long slot: slotList) {
-            CE.GetSlotInfo(slot, cksInfo);
-            // we're looking for the one with the description matching the label
-            if (String.valueOf(cksInfo.slotDescription).strip().equals(label)) {
-                return slot;
-            }
-        }
-        return 0;
-    }
 
     // A record containing all the data necessary to generate the PKCS11 path
     private record Pkcs11PathElements(
@@ -81,35 +33,69 @@ public final class Pkcs11PathUtil {
         String object,
         String certType,
         String keyType
-    ) {
-        /**
-         * Returns the data elements that must be assembled into the key and cert Path for apache
-         * @param keyID the identifier of the key
-         * @return a record containing the elements of the keypath based on the token
-         */
-        static Pkcs11PathElements build(long acmeSlotID, String keyId) {
-            CK_TOKEN_INFO ckTokenInfo = new CK_TOKEN_INFO();
-            CE.GetTokenInfo(acmeSlotID, ckTokenInfo);
-            return new Pkcs11PathElements(
-                String.valueOf(ckTokenInfo.model).strip(), 
-                String.valueOf(ckTokenInfo.manufacturerID).strip(), 
-                String.valueOf(ckTokenInfo.serialNumber).strip(), 
-                String.valueOf(ckTokenInfo.label).strip(), 
-                HexFormat.ofDelimiter("%").formatHex(keyId.getBytes()), 
-                "userKeyPair",
-                "private",
-                "cert"
-            );
+    ) {}
 
+    /**
+     * Constructer
+     * @param Accepts a string representing the key ID
+     */
+    public Pkcs11PathUtil(PkcsKeyStoreProperties pkcsProperties) throws AcmeTpmException {        
+        try {
+            C.NATIVE = new JNA(pkcsProperties.tokenLibraryPath());
+            CE.Initialize();
+
+
+        } catch (CKRException e) {
+            logger.debug("Ignoring non-fatal error CRYPTOKI_ALREADY_INITIALIZED");
         }
+
+        // Get list of slots
+        long[] slotList = CE.GetSlotList(true);
+
+        // Initialize a slotID
+        Long tmpSlotID = null;
+
+        // Iterate through the slots
+        CK_SLOT_INFO cksInfo = new CK_SLOT_INFO();
+        for (long slot: slotList) {
+            CE.GetSlotInfo(slot, cksInfo);
+            // we're looking for the one with the description matching the label
+            if (String.valueOf(cksInfo.slotDescription).strip().equals(pkcsProperties.tokenLabel())) {
+                tmpSlotID = slot;
+            }
+        }
+
+        if (tmpSlotID == null) {
+            throw new AcmeTpmException("Unable to locate slot with label " + pkcsProperties.tokenLabel());
+        } else {
+            acmeSlotID = tmpSlotID;
+        }
+
+        ckTokenInfo = new CK_TOKEN_INFO();        
     }
 
     /**
-     * Return the pkcs11 path URLs for the keypair
-     * 
-     * @return properly formatted pkcs11 paths to include in apache configuration files
+     * Returns the data elements that must be assembled into the key and cert Path for apache
+     * @param keyID the identifier of the key
+     * @return a record containing the elements of the keypath based on the token
      */
-    public KeyInformation getKeyInformation() {
+    public KeyInformation buildPaths(String keyIDString) throws AcmeTpmException {
+        if (acmeSlotID == null) {
+            throw new AcmeTpmException("Called buildPaths on uninitialzed token.");
+        }
+    
+        CE.GetTokenInfo(acmeSlotID, ckTokenInfo);
+        var pathElements = new Pkcs11PathElements(
+            String.valueOf(ckTokenInfo.model).strip(), 
+            String.valueOf(ckTokenInfo.manufacturerID).strip(), 
+            String.valueOf(ckTokenInfo.serialNumber).strip(), 
+            String.valueOf(ckTokenInfo.label).strip(), 
+            HexFormat.ofDelimiter("%").formatHex(keyIDString.getBytes()), 
+            "userKeyPair",
+            "private",
+            "cert"
+        );
+
         String publicCertId = new StringBuilder()
             .append("pkcs11:")
             .append("model=" + pathElements.model + ";")

@@ -4,11 +4,18 @@ import module java.base;
 
 // Manually import because java.base has X509Certificate classes in multiple locations *eye roll*
 import java.security.cert.X509Certificate;
+import java.security.cert.CertificateException;
+
+import org.slf4j.*;
 
 import gov.dot.faa.ang.idms.acmetpm.AcmeTpmException;
-import gov.dot.faa.ang.idms.acmetpm.crypto.bridge.*;
+import gov.dot.faa.ang.idms.acmetpm.config.ApplicationProperties.CryptoProperties;
+import gov.dot.faa.ang.idms.acmetpm.config.ApplicationProperties.KeyStoreProperties;
+import gov.dot.faa.ang.idms.acmetpm.crypto.keystore.*;
 
 public class TpmProvider {
+    private static final Logger logger = LoggerFactory.getLogger(TpmProvider.class);
+    private static KeyStoreProperties keyStoreProps;
     private static TpmKeyStore tpmKeyStore;
 
     public record KeyInformation(
@@ -16,18 +23,15 @@ public class TpmProvider {
             Optional<String> privateKeyInformation // Needed for apache, but not for IIS
     // Update. apache may be able to take key and cert together
     // see https://httpd.apache.org/docs/current/mod/mod_ssl.html#sslcertificatefile
-    ) {
-    }
+    ) {}
 
-    public TpmProvider(String tokenPassword, Optional<String> jcaConfigFile) throws AcmeTpmException {
+    public TpmProvider(KeyStoreProperties keystoreProps) throws AcmeTpmException {
+        TpmProvider.keyStoreProps = keystoreProps;
         if (System.getProperty("os.name").startsWith("Windows")) {
             // On windows, we ignore the password and the jcaConfigFile, since the CAPI keystore is used and the user must be logged in to access it.
-            tpmKeyStore = new CapiTpmKeyStore();
+            TpmProvider.tpmKeyStore = new CapiTpmKeyStore(keystoreProps.capi());
         } else if (System.getProperty("os.name").startsWith("Linux")) {
-            tpmKeyStore = new PkcsTpmKeyStore(
-                tokenPassword, 
-                jcaConfigFile.orElseThrow(
-                    () -> new AcmeTpmException("jcaConfigFile is required on Linux.")));
+            TpmProvider.tpmKeyStore = new PkcsTpmKeyStore(keystoreProps.pkcs());
         } else {
             throw new AcmeTpmException("Unsupported operating system: " + System.getProperty("os.name"));
         }
@@ -68,12 +72,8 @@ public class TpmProvider {
         }
     }
 
-    public void addAlias(String alias) throws AcmeTpmException {
-        try {
-            tpmKeyStore.addAlias(alias);
-        } catch (Throwable e) {
-            throw new AcmeTpmException("Failed to add alias '" + alias + "': " + e.getMessage());
-        }
+    public void addAlias(String alias, CryptoProperties cryptoProps) throws AcmeTpmException {
+        tpmKeyStore.addAlias(alias, cryptoProps);
     }
 
     public void deleteAlias(String alias) throws AcmeTpmException {
@@ -115,18 +115,52 @@ public class TpmProvider {
         }
     }
 
-
     public SSLContext getSSLContext() throws AcmeTpmException {
         try {
+            // Generate the KMF from the tpmKeystore
             KeyManagerFactory kmf = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
             kmf.init(tpmKeyStore.getJavaKeyStore(), null);
+            var keyManagers = kmf.getKeyManagers();
+
+            var trustManagers = getTrustManagerFactory().getTrustManagers();
+
             SSLContext sslContext = SSLContext.getInstance("TLSv1.3");
-            // TODO - add trustmanager
-            sslContext.init(kmf.getKeyManagers(), null, null);
+            sslContext.init(keyManagers, trustManagers, new SecureRandom());
             return sslContext;
         } catch (NoSuchAlgorithmException | KeyStoreException | UnrecoverableKeyException | KeyManagementException e) {
             throw new AcmeTpmException("Failed to create SSLContext: " + e.getMessage());
         }
     }
+
+    public KeyInformation getKeyInformation(String alias) throws AcmeTpmException {
+        return tpmKeyStore.getKeyInformation(alias);
+    }
+
+    /**
+     * gets the Trust store containing the Issuing CA Certificates. Used by getSSLContext.
+     * @return the Keystore representing the trust store containing the CA public key certificates
+     * @throws AcmeTpmException if the keystore does not exist or cannot be loaded.
+     */
+    private TrustManagerFactory getTrustManagerFactory() throws AcmeTpmException {
+        try {
+            char[] trustStorePassword = keyStoreProps.trustStorePassword().toCharArray();
+            var trustStore = KeyStore.getInstance("PKCS12");
+
+            logger.debug("Loading keystore from file {}", keyStoreProps.trustStoreFile());
+            var trustStoreSteam = TpmProvider.class.getResourceAsStream(keyStoreProps.trustStoreFile());
+
+            trustStore.load(trustStoreSteam, trustStorePassword);
+
+            TrustManagerFactory tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+            tmf.init(trustStore);
+
+            return tmf;
+
+        } catch (KeyStoreException | IOException | NoSuchAlgorithmException | CertificateException e) {
+            throw new AcmeTpmException(e.getMessage());
+        }
+    }
+
+
 
 }

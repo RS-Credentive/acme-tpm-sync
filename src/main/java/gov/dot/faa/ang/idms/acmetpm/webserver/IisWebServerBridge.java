@@ -2,8 +2,8 @@ package gov.dot.faa.ang.idms.acmetpm.webserver;
 
 import module java.base;
 
-import com.google.gson.Gson;
-import com.google.gson.reflect.TypeToken;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * IisWebServerBridge
@@ -31,10 +31,9 @@ public final class IisWebServerBridge implements WebServerBridge {
     }
 
     public static List<SiteConfig> getSiteConfig(String jsonConfig) {
-        var siteConfigListType = new TypeToken<List<SiteConfig>>() {
-        }.getType();
+        JsonMapper siteConfigMapper = JsonMapper.builder().build();
 
-        List<SiteConfig> siteConfigList = new Gson().fromJson(jsonConfig, siteConfigListType);
+        var siteConfigList = siteConfigMapper.readValue(jsonConfig, new TypeReference<List<SiteConfig>>() {});
 
         return siteConfigList;
     }

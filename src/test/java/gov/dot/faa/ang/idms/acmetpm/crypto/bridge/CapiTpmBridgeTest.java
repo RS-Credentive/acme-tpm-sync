@@ -8,6 +8,11 @@ import java.security.Signature;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.*;
 
+import gov.dot.faa.ang.idms.acmetpm.AcmeTpmException;
+import gov.dot.faa.ang.idms.acmetpm.config.ApplicationProperties.CryptoProperties;
+import gov.dot.faa.ang.idms.acmetpm.config.ApplicationProperties.KeyStoreProperties.CapiKeyStoreProperties;
+import gov.dot.faa.ang.idms.acmetpm.crypto.keystore.CapiTpmKeyStore;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 @EnabledOnOs(OS.WINDOWS)
@@ -15,6 +20,13 @@ public class CapiTpmBridgeTest {
     private final String testAlias = "test-tpm-key-" + UUID.randomUUID();
     private final String testContainer = "TestTpmContainer-" + UUID.randomUUID();
     private final String testSubjectDN = "CN=JUnitTpmTest";
+    private final CryptoProperties rsaCryptoProperties = new CryptoProperties("RSA", testAlias, Optional.empty(), Optional.of(2048));
+    private static CapiTpmKeyStore capiKeyStore;
+
+    @BeforeAll
+    void SetupCapiKeyStore() throws AcmeTpmException {
+        capiKeyStore = new CapiTpmKeyStore(Optional.of(new CapiKeyStoreProperties()));
+    }
 
     @AfterEach 
     void cleanupKeyStoreEntry() {
@@ -39,7 +51,9 @@ public class CapiTpmBridgeTest {
     @Test
     void shouldGenerateNonExportableTpmKeyAndSignPayload() throws Throwable {
         // Generate a TPM key using the CapiTpmBridge
-        assertDoesNotThrow(() -> CapiTpmKeystore.generateTpmKey(testAlias, testContainer, testSubjectDN), "CapiTpmBridge.generateTpmKey should not throw an exception");     
+        assertDoesNotThrow(
+            () -> capiKeyStore.addAlias(testAlias, rsaCryptoProperties), 
+            "CapiTpmBridge.generateTpmKey should not throw an exception");     
 
         // Determine whether key was created in User or Machine store
         KeyStore ksWithAlias = null;
