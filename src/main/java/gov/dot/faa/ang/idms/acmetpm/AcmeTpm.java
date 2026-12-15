@@ -26,7 +26,7 @@ import gov.dot.faa.ang.idms.acmetpm.config.DomainTracker;
 import gov.dot.faa.ang.idms.acmetpm.crypto.CertificateUtility;
 import gov.dot.faa.ang.idms.acmetpm.crypto.TpmProvider;
 import gov.dot.faa.ang.idms.acmetpm.crypto.TpmProvider.KeyInformation;
-import gov.dot.faa.ang.idms.acmetpm.webserver.apache.ApacheConfigReader;
+import gov.dot.faa.ang.idms.acmetpm.webserver.apache.ApacheConfigAugeas;
 import gov.dot.faa.ang.idms.acmetpm.webserver.apache.ApacheChallengePublisher;
 
 /**
@@ -44,7 +44,7 @@ public class AcmeTpm {
     private URI caUri;
     private Session acmeSession;
     private Account acmeUserAccount;
-    private ApacheConfigReader apacheConfig;
+    private ApacheConfigAugeas apacheConfig;
     private List<DomainTracker> managedDomains;
 
 
@@ -126,7 +126,7 @@ public class AcmeTpm {
 
         logger.debug("Reading the Apache Configuration");
         // Read the apache configuration
-        apacheConfig = new ApacheConfigReader();
+        apacheConfig = new ApacheConfigAugeas();
     }
 
     public void setAccountID() throws AcmeTpmException {
