@@ -2,7 +2,7 @@ package gov.dot.faa.ang.idms.acmetpm;
 
 import module java.base;
 
-import gov.dot.faa.ang.idms.acmetpm.AcmeTpm.OS;
+import gov.dot.faa.ang.idms.acmetpm.PlatformHelper.OS;
 import gov.dot.faa.ang.idms.acmetpm.config.ApplicationProperties;
 import gov.dot.faa.ang.idms.acmetpm.config.ApplicationProperties.KeyStoreProperties.PlatformKeyStoreProperties;
 import gov.dot.faa.ang.idms.acmetpm.config.ApplicationProperties.KeyStoreProperties.CapiKeyStoreProperties;
@@ -33,11 +33,6 @@ public class ApplicationPropertiesTest {
         }
     }
 
-    @Test 
-    void testTomlParse() throws AcmeTpmException {
-        var testProps = Assertions.assertInstanceOf(ApplicationProperties.class, new ApplicationProperties(testOs));
-    }
-
     @Test
     void testLoadDefault() throws AcmeTpmException {
         ApplicationProperties testDefaultProperties;
@@ -66,11 +61,18 @@ public class ApplicationPropertiesTest {
         Assertions.assertInstanceOf(String.class, keyStore.trustStoreFile());
         Assertions.assertInstanceOf(String.class, keyStore.trustStorePassword());
         Assertions.assertInstanceOf(PlatformKeyStoreProperties.class, keyStore.platformKeyStore());
-        
-        keyStore.pkcs().ifPresent(value -> Assertions.assertInstanceOf(PkcsKeyStoreProperties.class, value));
 
-        Assertions.assertInstanceOf(Optional.class, keyStore.capi());
-        keyStore.capi().ifPresent(value -> Assertions.assertInstanceOf(CapiKeyStoreProperties.class, value));
+        var platformKeyStore = keyStore.platformKeyStore();
+        if (testOs == OS.Windows) {
+            Assertions.assertInstanceOf(CapiKeyStoreProperties.class, platformKeyStore);
+        } else if (testOs == OS.Linux) {
+            Assertions.assertInstanceOf(PkcsKeyStoreProperties.class, platformKeyStore);
+            var pkcsProps = (PkcsKeyStoreProperties) platformKeyStore;
+            Assertions.assertInstanceOf(String.class, pkcsProps.tokenLabel());
+            Assertions.assertInstanceOf(String.class, pkcsProps.tokenPassword());
+            Assertions.assertInstanceOf(String.class, pkcsProps.tokenLibraryPath());
+            Assertions.assertInstanceOf(String.class, pkcsProps.jcaConfigFile());
+        }  
 
         var acme = Assertions.assertInstanceOf(ApplicationProperties.AcmeProperties.class, testDefaultProperties.acme());
         Assertions.assertInstanceOf(Optional.class, acme.accountURL());
