@@ -37,7 +37,7 @@ public class Account implements Callable<Integer>{
         acmeTpm  = new AcmeTpm(email);
         
 
-        return (Main.SUCCESS);
+        return Main.SUCCESS;
     }
 
     @Command(name="register", description="Register an Acme Account")
