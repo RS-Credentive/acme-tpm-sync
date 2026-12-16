@@ -10,12 +10,12 @@ import org.slf4j.LoggerFactory;
 
 import gov.dot.faa.ang.idms.acmetpm.PlatformHelper;
 import gov.dot.faa.ang.idms.acmetpm.webserver.IisWebServerBridge;
-import gov.dot.faa.ang.idms.acmetpm.webserver.IisWebServerBridge.SiteConfig;
+import gov.dot.faa.ang.idms.acmetpm.webserver.IisWebServerBridge.IisConfig;
 
 public class IisConfigReader {
     private static final Logger logger = LoggerFactory.getLogger(IisConfigReader.class);
 
-    public List<SiteConfig> readConfig() throws Throwable {
+    public List<IisConfig> readConfig() throws Throwable {
         if(!System.getProperty("os.name").toLowerCase().contains("win")) {
             throw new UnsupportedOperationException("This function can only be called on Windows.");
         }

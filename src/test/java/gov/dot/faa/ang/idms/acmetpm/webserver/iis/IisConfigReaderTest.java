@@ -32,7 +32,7 @@ public class IisConfigReaderTest {
             var json = new String(jsonStream.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
             var siteConfigs = IisWebServerBridge.getSiteConfig(json);
 
-            var xxx = siteConfigs.stream().flatMap(siteconfig -> siteconfig.bindings().stream()).distinct().collect(Collectors.toList());
+            var bindings = siteConfigs.stream().flatMap(siteconfig -> siteconfig.bindings().stream()).distinct().collect(Collectors.toList());
 
             assertEquals(2, siteConfigs.size());
 

@@ -9,7 +9,7 @@ import tools.jackson.databind.json.JsonMapper;
  * IisWebServerBridge
  */
 public final class IisWebServerBridge implements WebServerBridge {
-    public record SiteConfig(
+    public record IisConfig(
             String siteName,
             List<Binding> bindings
         ) {
@@ -30,10 +30,10 @@ public final class IisWebServerBridge implements WebServerBridge {
         }
     }
 
-    public static List<SiteConfig> getSiteConfig(String jsonConfig) {
+    public static List<IisConfig> getSiteConfig(String jsonConfig) {
         JsonMapper siteConfigMapper = JsonMapper.builder().build();
 
-        var siteConfigList = siteConfigMapper.readValue(jsonConfig, new TypeReference<List<SiteConfig>>() {});
+        var siteConfigList = siteConfigMapper.readValue(jsonConfig, new TypeReference<List<IisConfig>>() {});
 
         return siteConfigList;
     }
