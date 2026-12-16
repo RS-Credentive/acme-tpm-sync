@@ -25,7 +25,7 @@ public class CapiTpmBridgeTest {
 
     @BeforeAll
     void SetupCapiKeyStore() throws AcmeTpmException {
-        capiKeyStore = new CapiTpmKeyStore(Optional.of(new CapiKeyStoreProperties()));
+        capiKeyStore = new CapiTpmKeyStore(new CapiKeyStoreProperties());
     }
 
     @AfterEach 
