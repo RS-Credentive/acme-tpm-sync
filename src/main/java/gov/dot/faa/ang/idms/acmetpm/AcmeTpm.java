@@ -26,7 +26,6 @@ import gov.dot.faa.ang.idms.acmetpm.config.DomainTracker;
 import gov.dot.faa.ang.idms.acmetpm.crypto.CertificateUtility;
 import gov.dot.faa.ang.idms.acmetpm.crypto.TpmProvider;
 import gov.dot.faa.ang.idms.acmetpm.crypto.TpmProvider.KeyInformation;
-import gov.dot.faa.ang.idms.acmetpm.webserver.apache.ApacheConfigAugeas;
 import gov.dot.faa.ang.idms.acmetpm.webserver.apache.ApacheChallengePublisher;
 
 /**
@@ -44,7 +43,6 @@ public class AcmeTpm {
     private URI caUri;
     private Session acmeSession;
     private Account acmeUserAccount;
-    private ApacheConfigAugeas apacheConfig;
     private List<DomainTracker> managedDomains;
 
 
@@ -126,7 +124,7 @@ public class AcmeTpm {
 
         logger.debug("Reading the Apache Configuration");
         // Read the apache configuration
-        apacheConfig = new ApacheConfigAugeas();
+        // apacheConfig = new ApacheConfigAugeas(); TODO: FIx this
     }
 
     public void setAccountID() throws AcmeTpmException {
@@ -147,17 +145,17 @@ public class AcmeTpm {
      *         and Certificate Locations.
      * @throws AcmeTpmException
      */
-    public HashMap<String, HashMap<String, String>> listApacheVirtualHosts() throws AcmeTpmException {
-        HashMap<String, HashMap<String, String>> apacheVhosts = new HashMap<>();
-        for (String vhost : apacheConfig.getHostnames()) {
-            HashMap<String, String> vhostConfig = new HashMap<>();
-            vhostConfig.put("Document Root", apacheConfig.getDocumentRootforHostname(vhost));
-            vhostConfig.put("Private Key Location", apacheConfig.getKeyLocationForHostname(vhost));
-            vhostConfig.put("Certificate Location", apacheConfig.getCertLocationForHostname(vhost));
-            apacheVhosts.put(vhost, vhostConfig);
-        }
-        return apacheVhosts;
-    }
+    // public HashMap<String, HashMap<String, String>> listApacheVirtualHosts() throws AcmeTpmException {
+    //     HashMap<String, HashMap<String, String>> apacheVhosts = new HashMap<>();
+    //     for (String vhost : apacheConfig.getHostnames()) {
+    //         HashMap<String, String> vhostConfig = new HashMap<>();
+    //         vhostConfig.put("Document Root", apacheConfig.getDocumentRootforHostname(vhost));
+    //         vhostConfig.put("Private Key Location", apacheConfig.getKeyLocationForHostname(vhost));
+    //         vhostConfig.put("Certificate Location", apacheConfig.getCertLocationForHostname(vhost));
+    //         apacheVhosts.put(vhost, vhostConfig);
+    //     }
+    //     return apacheVhosts;
+    // }
 
     /**
      * Get information about outstanding orders, and return the information as
@@ -463,15 +461,15 @@ public class AcmeTpm {
             var keyInfo = tpmProvider.getKeyInformation(domain);   
  
 
-            // update the config for vHost
-            // TODO - this is apache specific - generalize it.
-            if (apacheConfig.hostnameExists(domain)) {
-                apacheConfig.updateConfigForHostname(
-                        domain,
-                        keyInfo.publicCertificateInformation(),
-                        keyInfo.privateKeyInformation().orElseThrow(() -> new AcmeTpmException("Private key information not provided"))
-                );
-            }
+            // // update the config for vHost
+            // // TODO - this is apache specific - generalize it.
+            // if (apacheConfig.hostnameExists(domain)) {
+            //     apacheConfig.updateConfigForHostname(
+            //             domain,
+            //             keyInfo.publicCertificateInformation(),
+            //             keyInfo.privateKeyInformation().orElseThrow(() -> new AcmeTpmException("Private key information not provided"))
+            //     );
+            // }
 
         } catch (IllegalStateException | AcmeTpmException e) {
             throw new AcmeTpmException("Unable to retrieve and install certificate for " + order.toString() + ":" + e.getMessage());
@@ -508,12 +506,12 @@ public class AcmeTpm {
                 case PENDING:
                     String domain = authorization.getIdentifier().getValue();
                     authorizationProcessingResults.add("  AUTHORIZATION for " + domain);
-                    if (apacheConfig.hostnameExists(domain)) {
-                        authorizationProcessingResults.addAll(processChallenges(domain, authorization.getChallenges()));
-                    } else {
-                        authorizationProcessingResults
-                                .add("   Could not find vHost for " + domain + ". Skipping authorizaitons.");
-                    }
+                    // if (apacheConfig.hostnameExists(domain)) {
+                    //     authorizationProcessingResults.addAll(processChallenges(domain, authorization.getChallenges()));
+                    // } else {
+                    //     authorizationProcessingResults
+                    //             .add("   Could not find vHost for " + domain + ". Skipping authorizaitons.");
+                    // }
 
                     break;
                 case EXPIRED:
@@ -559,8 +557,8 @@ public class AcmeTpm {
                 case "http-01":
                     cleanupChallengesResults.add("Deleting challenge file for domain " + domain);
                     var challengeToken = ((Http01Challenge) challenge).getToken();
-                    ApacheChallengePublisher.deleteAuthzFile(Path.of(apacheConfig.getDocumentRootforHostname(domain)),
-                            challengeToken);
+                    // ApacheChallengePublisher.deleteAuthzFile(Path.of(apacheConfig.getDocumentRootforHostname(domain)),
+                    //         challengeToken);
                     break;
                 // Can't process DNS challenges until proxy is completed.
                 case "dns-01":
@@ -652,7 +650,7 @@ public class AcmeTpm {
         String token = challenge.getToken();
         String authorization = challenge.getAuthorization();
 
-        Path authorizationResourcePath = Path.of(apacheConfig.getDocumentRootforHostname(domain));
+        Path authorizationResourcePath = Path.of("apacheConfig.getDocumentRootforHostname(domain)");
         ApacheChallengePublisher.createAuthzFile(authorizationResourcePath, token, authorization);
         responseStrings.add("     Wrote token file to " + authorizationResourcePath.toString());
 
