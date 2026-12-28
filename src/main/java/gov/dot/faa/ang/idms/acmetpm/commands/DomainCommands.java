@@ -10,8 +10,8 @@ import picocli.CommandLine.Command;
 import picocli.CommandLine.Parameters;
 
 @Command(name="domain", description="Perform an operation on a managed domain." )
-public class Domain implements PostInit {
-    Logger logger = LoggerFactory.getLogger(Domain.class);
+public class DomainCommands implements PostInit {
+    Logger logger = LoggerFactory.getLogger(DomainCommands.class);
 
     @Parameters(description="Space separted list of domains to operate on.")
     private List<String> domains;

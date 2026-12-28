@@ -9,8 +9,8 @@ import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
 
 @Command(name="manage", description="Utilities for management of the AcmeTPM tool itself.")
-public class Manage implements PostInit {
-    Logger logger = LoggerFactory.getLogger(Manage.class);
+public class ManageCommands implements PostInit {
+    Logger logger = LoggerFactory.getLogger(ManageCommands.class);
 
     @Command(name="dump", description="Dump information about the state of the tool.")
     private Integer infoDump() {

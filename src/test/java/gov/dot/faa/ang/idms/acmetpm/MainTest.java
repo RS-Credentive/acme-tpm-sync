@@ -33,7 +33,7 @@ public class MainTest {
         var accountParseResult = acmeTpmParseResult.subcommand();
 
         assertEquals(accountParseResult.commandSpec().name(), "account");
-        assertInstanceOf(Account.class, accountParseResult.commandSpec().userObject());
+        assertInstanceOf(AccountCommands.class, accountParseResult.commandSpec().userObject());
         
         assertTrue(accountParseResult.hasSubcommand());
         var registerParseResult = accountParseResult.subcommand();

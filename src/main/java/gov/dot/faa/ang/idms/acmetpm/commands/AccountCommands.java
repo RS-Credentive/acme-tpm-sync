@@ -13,8 +13,8 @@ import picocli.CommandLine.Option;
 
 
 @Command(name="account", description="Perform Operations on the ACME account")
-public class Account implements Callable<Integer>{
-    private Logger logger = LoggerFactory.getLogger(Account.class);
+public class AccountCommands implements Callable<Integer>{
+    private Logger logger = LoggerFactory.getLogger(AccountCommands.class);
 
     private Main parent;
 
