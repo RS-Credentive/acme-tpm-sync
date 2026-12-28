@@ -1,8 +1,9 @@
 package gov.dot.faa.ang.idms.acmetpm;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import module java.base;
 
-import org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.*;
+
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -22,17 +23,22 @@ public class MainTest {
     }
 
     @Test
-    void testCall() {
-
-    }
-
-    @Test
     void commandParsing() {
-        ParseResult accountCommandParse = commandLine.parseArgs("account", "--email", testUserEmail);
-        Object lastCommand = accountCommandParse.asCommandLineList()
-        .get(accountCommandParse.asCommandLineList().size() - 1)
-        .getCommand();
+        ParseResult acmeTpmParseResult = commandLine.parseArgs( "account", "register", "--email", testUserEmail, "--eab-key-id", "XXX", "--eab-key", "YYY");
         
-        assertEquals(Account.class, lastCommand.getClass());
+        assertEquals(acmeTpmParseResult.commandSpec().name(), "acmetpm");
+        assertEquals(Main.class, acmeTpmParseResult.commandSpec().userObject().getClass());
+        
+        assertTrue(acmeTpmParseResult.hasSubcommand());
+        var accountParseResult = acmeTpmParseResult.subcommand();
+
+        assertEquals(accountParseResult.commandSpec().name(), "account");
+        assertInstanceOf(Account.class, accountParseResult.commandSpec().userObject());
+        
+        assertTrue(accountParseResult.hasSubcommand());
+        var registerParseResult = accountParseResult.subcommand();
+        
+        var registerMethod = assertInstanceOf(java.lang.reflect.Method.class, registerParseResult.commandSpec().userObject());
+        assertEquals("registerAcmeAccount", registerMethod.getName());
     }
 }

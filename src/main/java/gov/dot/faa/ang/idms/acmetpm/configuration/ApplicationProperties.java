@@ -4,8 +4,6 @@ import module java.base;
 
 import org.jspecify.annotations.NullMarked;
 
-import gov.dot.faa.ang.idms.acmetpm.AcmeTpmException;
-
 @NullMarked
 public record ApplicationProperties(
         Path applicationBaseDir,

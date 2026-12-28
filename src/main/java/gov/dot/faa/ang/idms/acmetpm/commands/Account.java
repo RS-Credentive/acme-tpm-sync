@@ -34,13 +34,13 @@ public class Account implements Callable<Integer>{
 
     @Command(name="register", description="Register an Acme Account")
     int registerAcmeAccount(
-        @Option(names={"--email"}, description="The email address of the device admin.")
+        @Option(names={"--email"}, required = true, description="The email address of the device admin.")
         @NonNull String email,
 
-        @Option(names={"--eab-key-id"}, description="The External Account Binding provided to your sponsor")
+        @Option(names={"--eab-key-id"}, required = true, description="The External Account Binding provided to your sponsor")
         @NonNull String eabKeyId,
 
-        @Option(names={"--eab-key"}, description="The EAB HMAC Key provided to your sponsor.")
+        @Option(names={"--eab-key"}, required = true,description="The EAB HMAC Key provided to your sponsor.")
         @NonNull String eabKey
     ) {
         try {
