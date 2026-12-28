@@ -8,6 +8,7 @@ import module java.base;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import gov.dot.faa.ang.idms.acmetpm.AcmeTpmException;
 import gov.dot.faa.ang.idms.acmetpm.PlatformHelper;
 import gov.dot.faa.ang.idms.acmetpm.webserver.configs.IISConfigRecord;
 import tools.jackson.core.type.TypeReference;
@@ -16,12 +17,18 @@ import tools.jackson.databind.json.JsonMapper;
 public class IisConfigReader {
     private static final Logger logger = LoggerFactory.getLogger(IisConfigReader.class);
 
-    public static List<IISConfigRecord> readConfig() throws Throwable {
-        if(!System.getProperty("os.name").toLowerCase().contains("win")) {
+    public static List<IISConfigRecord> readConfig() throws AcmeTpmException {
+        if(!PlatformHelper.getOS().equals(PlatformHelper.OS.Windows)) {
             throw new UnsupportedOperationException("This function can only be called on Windows.");
         }
         
-        var tmpDllPath = PlatformHelper.loadPlatformLibrary();
+        Path tmpDllPath;
+        try {
+            tmpDllPath = PlatformHelper.loadPlatformLibrary();
+        } catch (IOException e) {
+            throw new AcmeTpmException("Failed to load native dll: " + e.getMessage());
+        }
+
         logger.info("Reading IIS configuration using native library at {}", tmpDllPath);
 
         try (var arena = Arena.ofConfined()) {
