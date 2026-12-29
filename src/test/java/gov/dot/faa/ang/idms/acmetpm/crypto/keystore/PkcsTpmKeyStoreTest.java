@@ -7,12 +7,12 @@ import gov.dot.faa.ang.idms.acmetpm.AcmeTpmException;
 import gov.dot.faa.ang.idms.acmetpm.configuration.ApplicationProperties.KeyStoreProperties.PkcsKeyStoreProperties;
 
 public class PkcsTpmKeyStoreTest {
-    PkcsTpmKeyStore pkcsTpmKeystore;
+    static PkcsTpmKeyStore pkcsTpmKeystore;
 
     @BeforeAll
-    void setupToken() {
+    static void setupToken() {
         // TODO: START HERE
-        PkcsTpmKeyStore.class.getResourceAsStream("pkcs11.conf");
+        var pkcs11_conf = PkcsTpmKeyStore.class.getResourceAsStream("pkcs11.conf");
         try {
             pkcsTpmKeystore = new PkcsTpmKeyStore(
                 new PkcsKeyStoreProperties(

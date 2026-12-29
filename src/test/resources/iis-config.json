@@ -1,8 +1,8 @@
 [
     {
-        "env-hostname": "CREDENTIVEWIN",
-        "dns-hostname": "CredentiveWin",
-        "dns-hostentry": "CredentiveWin",
+        "envHostname": "CREDENTIVEWIN",
+        "dnsHostname": "CredentiveWin",
+        "dnsHostentry": "CredentiveWin",
         "siteName": "Default Web Site",
         "bindings": [
             {
@@ -24,9 +24,9 @@
         ]
     },
     {
-        "env-hostname": "CREDENTIVEWIN",
-        "dns-hostname": "CredentiveWin",
-        "dns-hostentry": "CredentiveWin",
+        "envHostname": "CREDENTIVEWIN",
+        "dnsHostname": "CredentiveWin",
+        "dnsHostentry": "CredentiveWin",
         "siteName": "TestSIte",
         "bindings": [
             {

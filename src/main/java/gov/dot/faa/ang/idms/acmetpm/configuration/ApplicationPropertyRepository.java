@@ -31,7 +31,7 @@ public class ApplicationPropertyRepository {
      * @throws AcmeTpmException
      */
     public ApplicationPropertyRepository(PlatformHelper.OS os) throws AcmeTpmException {
-        os = Objects.requireNonNull(os, "OS cannot be null");
+        Objects.requireNonNull(os, "OS cannot be null");
 
         basePropertiesJson = Objects.requireNonNull(TOML_MAPPER.readerForUpdating(readBaseToml()).readValue(readPlatformToml(os)));
         userProfilePath = PlatformHelper.getUserFilePath("application.json");

@@ -5,6 +5,9 @@ import module java.base;
 import org.junit.jupiter.api.Test;
 
 import gov.dot.faa.ang.idms.acmetpm.webserver.IisWebServerBridge;
+import gov.dot.faa.ang.idms.acmetpm.webserver.configs.IISConfigRecord;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -26,11 +29,15 @@ public class IisConfigReaderTest {
 
     @Test
     void testParseConfig() throws Exception {
+        JsonMapper siteConfigMapper = JsonMapper.builder().build();
         try (var jsonStream = IisConfigReaderTest.class.getResourceAsStream("/iis-config.json")) {
             assertNotNull(jsonStream, "Test JSON fixture should be available.");
 
             var json = new String(jsonStream.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-            var siteConfigs = new IisWebServerBridge().getConfigRecords();
+
+            var siteConfigs = siteConfigMapper.readValue(json, new TypeReference<List<IISConfigRecord>>() {});
+
+            // var siteConfigs = new IisWebServerBridge().getConfigRecords();
 
             var bindings = siteConfigs.stream().flatMap(siteconfig -> siteconfig.bindings().stream()).distinct().collect(Collectors.toList());
 

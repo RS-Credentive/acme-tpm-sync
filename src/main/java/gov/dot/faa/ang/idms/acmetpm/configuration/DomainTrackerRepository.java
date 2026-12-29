@@ -32,8 +32,45 @@ public class DomainTrackerRepository {
         }
     }
 
-    public List<DomainTracker> load() {
+    public List<DomainTracker> getAllTrackers() {
         return trackers;
+    }
+
+    /**
+     * This method returns a domain tracker for the site / vServer identified by the string passed in
+     * It will create one if it doesn't exist.
+     * @return
+     */
+    public DomainTracker getTrackerforSite(String siteIdentifier) {
+        DomainTracker siteTracker = null;
+
+        for (var tracker: trackers) {
+            if (tracker.serverId().equals(siteIdentifier)) {
+                siteTracker = tracker;
+            }
+        }
+
+        // If we found the tracker, return it. Otherwise create a new one.
+        if (siteTracker != null) {
+            return siteTracker;
+        } else {
+            var newTracker = new DomainTracker(
+                siteIdentifier,
+                siteIdentifier,
+                new ArrayList<String>(),
+                Optional.empty()
+            );
+            
+            // Add the new tracker to the list
+            trackers.add(newTracker);
+
+            // return the new tracker.
+            return  newTracker;
+        }
+    }
+
+    public void updateTracker(DomainTracker newTracker) {
+        
     }
 
 
