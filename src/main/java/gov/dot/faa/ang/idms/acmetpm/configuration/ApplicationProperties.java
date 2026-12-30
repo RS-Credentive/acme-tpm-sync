@@ -47,10 +47,10 @@ public record ApplicationProperties(
         Optional<String> accountEmail) {
 
             public AcmeProperties {
-                serverUri = Objects.requireNonNull(serverUri);
-                renewalWindowDays = Objects.requireNonNull(renewalWindowDays);
-                accountURL = Objects.requireNonNull(accountURL);
-                accountEmail = Objects.requireNonNull(accountEmail);
+                Objects.requireNonNull(serverUri);
+                Objects.requireNonNull(renewalWindowDays);
+                Objects.requireNonNull(accountURL);
+                Objects.requireNonNull(accountEmail);
             }
         }
 

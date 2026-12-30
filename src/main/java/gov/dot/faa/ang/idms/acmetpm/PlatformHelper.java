@@ -2,8 +2,6 @@ package gov.dot.faa.ang.idms.acmetpm;
 
 import module java.base;
 
-import org.jspecify.annotations.NonNull;
-
 import gov.dot.faa.ang.idms.acmetpm.crypto.keystore.CapiTpmKeyStore;
 
 public class PlatformHelper {

@@ -4,10 +4,14 @@ import java.util.List;
 
 public record IISConfigRecord(    
     String siteName,
+    String envHostname,
+    String dnsHostname,
+    String dnsHostEntry,
     List<Binding> bindings
 ) implements ConfigRecord {
     public record Binding(
             String protocol,
+            String hostname,
             String certificateStoreName,
             List<Application> applications
         ) {
@@ -29,6 +33,17 @@ public record IISConfigRecord(
                 .anyMatch(
                     binding -> binding.protocol.equals("https")
                 );
+    }
+
+    @Override
+    public String getIdentifier() {
+        return this.siteName;
+    }
+
+    @Override
+    public List<String> getConfiguredDomains() {
+        return List.of("");
+
     }
 }
 

@@ -34,6 +34,12 @@ public final class ApacheWebServerBridge implements WebServerBridge {
 
     }
 
+    @Override
+    public int restartServer(String serverName) throws AcmeTpmException {
+        // TODO Auto-generated method stub
+        throw new UnsupportedOperationException("Unimplemented method 'restartServer'");
+    }
+
     private Path findApacheConfigRoot() throws AcmeTpmException {
         return Path.of("");
     }
@@ -76,4 +82,6 @@ public final class ApacheWebServerBridge implements WebServerBridge {
         }
         
     }
+
+
 }

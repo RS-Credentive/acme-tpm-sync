@@ -15,8 +15,8 @@ import org.shredzone.acme4j.Order;
  * @param order
  */
 public record DomainTracker(
-    String serverId, // Identifier for the entity where configurations are managed (Apache vHost/IIS Server)
-    String keyAlias, // Location of the PrivateKey Pair associated with the server
-    ArrayList<String> addresses, // List of domains or IP addresses associated with the server
-    Optional<Order> order // The ACME order for the certificate associated with this server
+    String serverId,            // Identifier for the entity where configurations are managed (Apache vHost/IIS Server)
+String keyAlias,                // Location of the PrivateKey Pair associated with the server
+    ArrayList<String> addresses,// List of domains or IP addresses associated with the server
+    Optional<Order> order       // The ACME order for the certificate associated with this server
 ) {}

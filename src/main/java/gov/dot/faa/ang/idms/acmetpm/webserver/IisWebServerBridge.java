@@ -5,6 +5,7 @@ import module java.base;
 import gov.dot.faa.ang.idms.acmetpm.AcmeTpmException;
 import gov.dot.faa.ang.idms.acmetpm.webserver.configs.IISConfigRecord;
 import gov.dot.faa.ang.idms.acmetpm.webserver.iis.IisConfigReader;
+import gov.dot.faa.ang.idms.acmetpm.webserver.iis.IisRestartSite;
 
 /**
  * IisWebServerBridge
@@ -18,5 +19,10 @@ public final class IisWebServerBridge implements WebServerBridge {
         } catch (Throwable e) {
             throw new AcmeTpmException("Error reading IIS configuration: " + e.getMessage());
         }
+    }
+
+    @Override
+    public int restartServer(String siteName) throws AcmeTpmException {
+        return IisRestartSite.restart(siteName);
     }
 }

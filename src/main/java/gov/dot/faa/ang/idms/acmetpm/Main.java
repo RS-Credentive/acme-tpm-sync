@@ -2,9 +2,9 @@ package gov.dot.faa.ang.idms.acmetpm;
 
 import module java.base;
 
-import gov.dot.faa.ang.idms.acmetpm.commands.Account;
-import gov.dot.faa.ang.idms.acmetpm.commands.Domain;
-import gov.dot.faa.ang.idms.acmetpm.commands.Manage;
+import gov.dot.faa.ang.idms.acmetpm.commands.AccountCommands;
+import gov.dot.faa.ang.idms.acmetpm.commands.DomainCommands;
+import gov.dot.faa.ang.idms.acmetpm.commands.ManageCommands;
 import gov.dot.faa.ang.idms.acmetpm.commands.PostInit;
 import picocli.CommandLine;
 import picocli.CommandLine.Command;
@@ -19,9 +19,9 @@ import picocli.CommandLine.ScopeType;
         description = "Enables management of TPM backed SSL Server keys with ACME",
         subcommands = {
             HelpCommand.class,
-            Domain.class,
-            Manage.class,
-            Account.class,
+            DomainCommands.class,
+            ManageCommands.class,
+            AccountCommands.class,
         }
 )
 public class Main implements Callable<Integer> {

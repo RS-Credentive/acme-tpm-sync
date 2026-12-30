@@ -8,6 +8,7 @@ import module java.base;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import gov.dot.faa.ang.idms.acmetpm.AcmeTpmException;
 import gov.dot.faa.ang.idms.acmetpm.PlatformHelper;
 import gov.dot.faa.ang.idms.acmetpm.webserver.configs.IISConfigRecord;
 import tools.jackson.core.type.TypeReference;
@@ -16,27 +17,36 @@ import tools.jackson.databind.json.JsonMapper;
 public class IisConfigReader {
     private static final Logger logger = LoggerFactory.getLogger(IisConfigReader.class);
 
-    public static List<IISConfigRecord> readConfig() throws Throwable {
-        if(!System.getProperty("os.name").toLowerCase().contains("win")) {
+    public static List<IISConfigRecord> readConfig() throws AcmeTpmException {
+        if(!PlatformHelper.getOS().equals(PlatformHelper.OS.Windows)) {
             throw new UnsupportedOperationException("This function can only be called on Windows.");
         }
         
-        var tmpDllPath = PlatformHelper.loadPlatformLibrary();
+        Path tmpDllPath;
+        try {
+            tmpDllPath = PlatformHelper.loadPlatformLibrary();
+        } catch (IOException e) {
+            throw new AcmeTpmException("Failed to load native dll: " + e.getMessage());
+        }
+
         logger.info("Reading IIS configuration using native library at {}", tmpDllPath);
 
         try (var arena = Arena.ofConfined()) {
             var lib = SymbolLookup.libraryLookup(tmpDllPath, arena);
 
+            MemorySegment errorBuffer = arena.allocate(1024); // Allocate a buffer for error messages
+
             // This function builds the configuration buffer and returns its size. If it returns -1, an error occurred.
             var configBufferSizeFunction = Linker.nativeLinker().downcallHandle(
                 lib.findOrThrow("get_binding_buffer_size"), 
-                FunctionDescriptor.of(JAVA_INT)
+                FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT)
             );
 
-            int configBufferSize = (int) configBufferSizeFunction.invoke();
+            int configBufferSize = (int) configBufferSizeFunction.invoke(errorBuffer, 1024);
 
             if (configBufferSize == -1) {
-                throw new IllegalStateException("Failed to read IIS configuration size.");
+                String errorDetails = errorBuffer.getString(0, StandardCharsets.UTF_8);
+                throw new IllegalStateException("Failed to read IIS configuration size: " + errorDetails);
             } 
 
             logger.debug("Reserving " + configBufferSize + " bytes for IIS configuration buffer.");
@@ -48,13 +58,12 @@ public class IisConfigReader {
             );
 
             MemorySegment configBuffer = arena.allocate(configBufferSize);
-            MemorySegment errorBuffer = arena.allocate(1024); // Allocate a buffer for error messages
 
             int returnCode = (int) configBufferFunction.invoke(configBuffer, configBufferSize, errorBuffer, 1024);                
             
             if (returnCode != 0) {
                 String errorDetails = errorBuffer.getString(0, StandardCharsets.UTF_8);
-                throw new IllegalStateException("IIS Configuration reading failed (code " + returnCode + "): " + errorDetails);
+                throw new IllegalStateException("IIS Configuration read failed (code " + returnCode + "): " + errorDetails);
             }
 
             logger.info("Successfully read IIS configuration buffer.");

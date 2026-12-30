@@ -17,6 +17,7 @@ import gov.dot.faa.ang.idms.acmetpm.configuration.DomainTrackerRepository;
 import gov.dot.faa.ang.idms.acmetpm.crypto.CertificateUtility;
 import gov.dot.faa.ang.idms.acmetpm.crypto.TpmProvider;
 import gov.dot.faa.ang.idms.acmetpm.webserver.WebServerBridge;
+import gov.dot.faa.ang.idms.acmetpm.webserver.configs.ConfigRecord;
 import gov.dot.faa.ang.idms.acmetpm.acmeoperations.*;
 
 /**
@@ -66,7 +67,7 @@ public class AcmeTpm {
         // Initialize the managed Domain Lists and fetch from local configuration store
         logger.debug("Loading managed domain list.");
         domainTrackerRepository = new DomainTrackerRepository();
-        managedDomainTrackers = domainTrackerRepository.load();
+        managedDomainTrackers = domainTrackerRepository.getAllTrackers();
 
         // Get the appropriate Web Server Bridge based on the platform
         serverBridge = WebServerBridge.getBridge(os);
@@ -235,9 +236,9 @@ public class AcmeTpm {
      * Discover and enumerate local web configurations that are potentially manageable
      * @throws AcmeTpmException
      */
-    public void enumerateLocalConfigs() throws AcmeTpmException {
+    public List<? extends ConfigRecord> enumerateLocalConfigs() throws AcmeTpmException {
         postInitializeCheck();
-        
+        return serverBridge.getConfigRecords();        
     }
     
     private void verifyManagedDomains() {

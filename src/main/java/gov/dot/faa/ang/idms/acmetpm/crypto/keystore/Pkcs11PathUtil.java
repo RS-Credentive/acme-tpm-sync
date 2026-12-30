@@ -22,6 +22,7 @@ public final class Pkcs11PathUtil {
     private static final Logger logger = LoggerFactory.getLogger(Pkcs11PathUtil.class);
     private final CK_TOKEN_INFO ckTokenInfo;
     private final Long acmeSlotID;
+    private final Charset UTF8 = StandardCharsets.UTF_8;
 
     // A record containing all the data necessary to generate the PKCS11 path
     private record Pkcs11PathElements(
@@ -60,7 +61,7 @@ public final class Pkcs11PathUtil {
         for (long slot: slotList) {
             CE.GetSlotInfo(slot, cksInfo);
             // we're looking for the one with the description matching the label
-            if (String.valueOf(cksInfo.slotDescription).strip().equals(pkcsProperties.tokenLabel())) {
+            if (new String(cksInfo.slotDescription, UTF8).strip().equals(pkcsProperties.tokenLabel())) {
                 tmpSlotID = slot;
             }
         }
@@ -86,10 +87,10 @@ public final class Pkcs11PathUtil {
     
         CE.GetTokenInfo(acmeSlotID, ckTokenInfo);
         var pathElements = new Pkcs11PathElements(
-            String.valueOf(ckTokenInfo.model).strip(), 
-            String.valueOf(ckTokenInfo.manufacturerID).strip(), 
-            String.valueOf(ckTokenInfo.serialNumber).strip(), 
-            String.valueOf(ckTokenInfo.label).strip(), 
+            new String(ckTokenInfo.model, UTF8).strip(), 
+            new String(ckTokenInfo.manufacturerID, UTF8).strip(), 
+            new String(ckTokenInfo.serialNumber, UTF8).strip(), 
+            new String(ckTokenInfo.label, UTF8).strip(), 
             HexFormat.ofDelimiter("%").formatHex(keyIDString.getBytes()), 
             "userKeyPair",
             "private",

@@ -21,8 +21,9 @@ import org.junit.jupiter.api.BeforeAll;
 
 public class ApplicationPropertiesTest {
     private static OS testOs;
+
     @BeforeAll
-    void getOS() throws AcmeTpmException {
+    static void getOS() throws AcmeTpmException {
         var osStr = System.getProperty("os.name").toLowerCase();
         if (osStr.contains("win")) {
             testOs = OS.Windows;

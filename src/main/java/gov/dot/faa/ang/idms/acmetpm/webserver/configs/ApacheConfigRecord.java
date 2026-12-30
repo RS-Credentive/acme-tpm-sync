@@ -9,4 +9,17 @@ public record ApacheConfigRecord(
     Optional<String> sslCertificateLocation,
     Optional<String> sslPrivateKeyLocation,
     Path documentRoot
-) implements ConfigRecord {}
+) implements ConfigRecord {
+    @Override
+    public String getIdentifier() {
+        return this.vHostName;
+    }
+
+    @Override
+    public List<String> getConfiguredDomains() {
+        return List.of("");
+
+    }
+
+
+}

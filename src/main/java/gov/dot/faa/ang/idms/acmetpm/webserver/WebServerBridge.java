@@ -15,4 +15,5 @@ public sealed interface WebServerBridge permits ApacheWebServerBridge, IisWebSer
     }
 
     public List<? extends ConfigRecord> getConfigRecords() throws AcmeTpmException;
+    public int restartServer(String serverName) throws AcmeTpmException;
 }
