@@ -9,7 +9,7 @@ import org.shredzone.acme4j.Account;
 import org.shredzone.acme4j.exception.AcmeException;
 
 import gov.dot.faa.ang.idms.acmetpm.AcmeTpmException;
-import gov.dot.faa.ang.idms.acmetpm.configuration.ApplicationProperties;
+import gov.dot.faa.ang.idms.acmetpm.configuration.ApplicationPropertyRepository.ApplicationProperties;
 import gov.dot.faa.ang.idms.acmetpm.crypto.TpmProvider;
 
 public class AccountOperations {

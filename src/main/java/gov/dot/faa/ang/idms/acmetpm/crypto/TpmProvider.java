@@ -10,8 +10,8 @@ import org.slf4j.*;
 
 import gov.dot.faa.ang.idms.acmetpm.AcmeTpmException;
 import gov.dot.faa.ang.idms.acmetpm.PlatformHelper;
-import gov.dot.faa.ang.idms.acmetpm.configuration.ApplicationProperties.CryptoProperties;
-import gov.dot.faa.ang.idms.acmetpm.configuration.ApplicationProperties.KeyStoreProperties;
+import gov.dot.faa.ang.idms.acmetpm.configuration.ApplicationPropertyRepository.ApplicationProperties.CryptoProperties;
+import gov.dot.faa.ang.idms.acmetpm.configuration.ApplicationPropertyRepository.ApplicationProperties.KeyStoreProperties;
 import gov.dot.faa.ang.idms.acmetpm.crypto.keystore.*;
 
 public class TpmProvider {

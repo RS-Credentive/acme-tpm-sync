@@ -3,13 +3,13 @@ package gov.dot.faa.ang.idms.acmetpm.commands;
 import module java.base;
 
 import org.slf4j.LoggerFactory;
+import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 
 import gov.dot.faa.ang.idms.acmetpm.AcmeTpmException;
 import gov.dot.faa.ang.idms.acmetpm.Main;
-import gov.dot.faa.ang.idms.acmetpm.configuration.DomainTracker;
-import gov.dot.faa.ang.idms.acmetpm.configuration.DomainTrackerRepository;
 import picocli.CommandLine.Command;
+import picocli.CommandLine.Option;
 import picocli.CommandLine.Parameters;
 
 @Command(name="domain", description="Perform an operation on a managed domain." )
@@ -23,58 +23,31 @@ public class DomainCommands implements PostInit {
     @Command(name="discover", description="Discover the domains associated with the web server on the system.")
     public Integer discoverDomains() {
         try {
-            var localConfigs = parent.acmeTpm.enumerateLocalConfigs();
+            var localConfigs = parent.acmeTpm.getWebServerConfigRecords();
             for (var config: localConfigs) {
+                Objects.requireNonNull(config); // Closing a warning on the next line - why would this be null?
                 config.getConfiguredDomains().stream()
                     .distinct()
                     .forEach(parent.out::println);
             }
             return Main.SUCCESS;
         } catch (AcmeTpmException e) {
-            parent.out.println("Unable to read local web site configuration: " + e);
+            parent.logAndPrint("Unable to read local web site configuration: " + e);
             return Main.FAIL;
         }
         
     }
 
-    @Command(name="add", description="Add a new domain to the managed domain list, and obtain a certificate")
-    public Integer addDomain() throws AcmeTpmException {
-        // Grab all known tracked domains from the repository file
-        var domainTrackerRepo = new DomainTrackerRepository();
-
-        // Parse the list to produce a list of the unique domains under management.
-        // We'll use it below to make sure we're not trying to add a domain that's already managed.
-        var managedDomainList = domainTrackerRepo.getAllTrackers().stream()
-            .flatMap(domainTracker -> domainTracker.addresses().stream())
-            .distinct()
-            .toList();
-        
-        // Multiple domains can be entered - iterate through them
+    @Command(name="add", description="Add one or more new domains to the managed domain list, and obtain a certificate")
+    public Integer addDomains() {        
+        // User can enter multiple domains at the command line - iterate through all of them.
         for (var domain: domains) {
             // Check to make sure the domain entered on the command line isn't already on the list
-            if (managedDomainList.contains(domain)) {
-                parent.out.println("Domain " + domain + " already present in managed domain list. Skipping.");
-            } else {
-                // Look through the web server configurations to see if the domain name is associated with a site / virtual server
-                var localConfigs = parent.acmeTpm.enumerateLocalConfigs();
-                for (var config: localConfigs) {
-                    if (config.getConfiguredDomains().contains(domain)) {
-                        parent.out.println("Found domain " + domain + " managed by server " + config.getIdentifier());
-
-                        var domainTracker = domainTrackerRepo.getTrackerforSite(config.getIdentifier());
-                        
-                        // Add new domain to the domain tracker record for the site.
-                        ArrayList<String> newList = new ArrayList<>(domainTracker.addresses());
-                        newList.add(domain);
-                        var newDomainTracker = new DomainTracker(
-                            domainTracker.serverId(),
-                            domainTracker.keyAlias(), 
-                            newList, 
-                            domainTracker.order()
-                        );
-                    }
-
-                }
+            try {
+                parent.acmeTpm.addManagedDomain(domain);
+                parent.out.println("Successfully added domain " + domain + " to managed domain list.");
+            } catch (AcmeTpmException e) {
+                parent.out.println("Could not add " + domain + " to managed list:\n" + e.getMessage());
             }
         }
         return Main.SUCCESS;
@@ -92,11 +65,23 @@ public class DomainCommands implements PostInit {
 
     @Command(name="list", description="List all managed domains")
     public Integer listDomains() {
-        return Main.SUCCESS;
+        try {
+            var managedDomainList = parent.acmeTpm.listManagedDomains();
+            parent.out.println("Managed Domains:");
+            managedDomainList.forEach(parent.out::println);
+            return Main.SUCCESS;
+        } catch (Exception e) {
+            parent.out.println("Unable to get list of managed domains: " + e.getMessage());
+            return Main.FAIL;
+        }
     }
 
-    @Command(name="info", description="Provide information about a managed domain, or (-all)")
-    public Integer domainInfo() {
+    @Command(name="info", description="Provide information about a managed domain, or \"--all\"")
+    public Integer domainInfo(
+        @Option(names={"--all"}, description="request information about all registered domains.")
+        boolean listAllDomains
+    ) {
+        
         return Main.SUCCESS;
     }
 
