@@ -9,8 +9,8 @@ import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.*;
 
 import gov.dot.faa.ang.idms.acmetpm.AcmeTpmException;
-import gov.dot.faa.ang.idms.acmetpm.configuration.ApplicationProperties.CryptoProperties;
-import gov.dot.faa.ang.idms.acmetpm.configuration.ApplicationProperties.KeyStoreProperties.CapiKeyStoreProperties;
+import gov.dot.faa.ang.idms.acmetpm.configuration.ApplicationPropertyRepository.ApplicationProperties.CryptoProperties;
+import gov.dot.faa.ang.idms.acmetpm.configuration.ApplicationPropertyRepository.ApplicationProperties.KeyStoreProperties.CapiKeyStoreProperties;
 import gov.dot.faa.ang.idms.acmetpm.crypto.keystore.CapiTpmKeyStore;
 
 import static org.junit.jupiter.api.Assertions.*;

@@ -10,8 +10,8 @@ import org.slf4j.*;
 
 import gov.dot.faa.ang.idms.acmetpm.AcmeTpmException;
 import gov.dot.faa.ang.idms.acmetpm.PlatformHelper;
-import gov.dot.faa.ang.idms.acmetpm.configuration.ApplicationProperties.CryptoProperties;
-import gov.dot.faa.ang.idms.acmetpm.configuration.ApplicationProperties.KeyStoreProperties;
+import gov.dot.faa.ang.idms.acmetpm.configuration.ApplicationPropertyRepository.ApplicationProperties.CryptoProperties;
+import gov.dot.faa.ang.idms.acmetpm.configuration.ApplicationPropertyRepository.ApplicationProperties.KeyStoreProperties;
 import gov.dot.faa.ang.idms.acmetpm.crypto.keystore.*;
 
 public class TpmProvider {
@@ -103,10 +103,10 @@ public class TpmProvider {
      * @throws AcmeTpmException if the alias does not identify an X.509 certificate
      *                          or the entry cannot be read
      */
-    public Date aliasCertExpiration(String alias) throws AcmeTpmException {
+    public LocalDate aliasCertExpiration(String alias) throws AcmeTpmException {
         var entry = getKeyStoreEntry(alias);
         if (entry.getCertificate() instanceof X509Certificate x509Cert) {
-            return x509Cert.getNotAfter();
+            return x509Cert.getNotAfter().toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
         } else {
             throw new AcmeTpmException("Alias '" + alias + "' does not contain an X509 certificate.");
         }
@@ -199,6 +199,15 @@ public class TpmProvider {
      */
     public boolean hasAccountKeyPair() throws AcmeTpmException {
         return hasAlias(accountKeyPairAlias);
+    }
+
+    /**
+     * Deletes the keystore entry associated with the account Key.
+     *
+     * @throws AcmeTpmException if the the key cannot be deleted
+     */
+    public void deleteAccountKey() throws AcmeTpmException {
+        deleteAlias(accountKeyPairAlias);
     }
 
     /**

@@ -10,14 +10,16 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import gov.dot.faa.ang.idms.acmetpm.acmeproviders.IdmsAcmeProvider;
-import gov.dot.faa.ang.idms.acmetpm.configuration.ApplicationProperties;
 import gov.dot.faa.ang.idms.acmetpm.configuration.ApplicationPropertyRepository;
-import gov.dot.faa.ang.idms.acmetpm.configuration.DomainTracker;
+import gov.dot.faa.ang.idms.acmetpm.configuration.ApplicationPropertyRepository.ApplicationProperties;
 import gov.dot.faa.ang.idms.acmetpm.configuration.DomainTrackerRepository;
+import gov.dot.faa.ang.idms.acmetpm.configuration.DomainTrackerRepository.DomainTracker;
 import gov.dot.faa.ang.idms.acmetpm.crypto.CertificateUtility;
 import gov.dot.faa.ang.idms.acmetpm.crypto.TpmProvider;
 import gov.dot.faa.ang.idms.acmetpm.webserver.WebServerBridge;
 import gov.dot.faa.ang.idms.acmetpm.webserver.configs.ConfigRecord;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import gov.dot.faa.ang.idms.acmetpm.acmeoperations.*;
 
 /**
@@ -33,7 +35,7 @@ public class AcmeTpm {
     private static ApplicationPropertyRepository applicationPropertyRepository;
 
     // Managed Domain Trackers
-    private static DomainTrackerRepository domainTrackerRepository;
+    public static DomainTrackerRepository domainTrackerRepository;
     private List<DomainTracker> managedDomainTrackers;
 
     // Other Application objects
@@ -86,6 +88,50 @@ public class AcmeTpm {
         // Create the session
         acmeSession = new Session(applicationProperties.acme().serverUri(), idmsAcmeProvider);
 
+    }
+
+    /**
+     * Gets information about the application properties - used by the TUI to print account information
+     * @return
+     */
+    public String getPrettyPropertyInfo() {
+        return applicationPropertyRepository.getPrettyString();
+    }
+
+    /**
+     * Removes all application Property information saved by the application. 
+     * Properties that have already been loaded in memory will persist.
+     * Note that default and OS properties built into application will be reloaded the application is restarted.
+     */
+    public void purgeApplicationProperties() throws AcmeTpmException {
+        applicationPropertyRepository.purge();
+    }
+
+    /**
+     * Removes all managed domain information saved by the application. 
+     * Note that key material is not removed by this method.
+     */
+    public void purgeManagedDomains() throws AcmeTpmException {
+        domainTrackerRepository.purge();        
+    }
+
+    /**
+     * Removes all key material saved by the application. 
+     */
+    public void purgeKeys() throws AcmeTpmException {
+        for (var tracker: domainTrackerRepository.getAllTrackers()) {
+            tpmProvider.deleteAlias(tracker.keyAlias());
+        }
+
+        tpmProvider.deleteAccountKey();
+    }
+
+    /**
+     * Gets information about the application properties - used by the TUI to print account information
+     * @return
+     */
+    public String getPrettyDomainInfo() {
+        return domainTrackerRepository.getPrettyString();
     }
 
     /**
@@ -215,6 +261,8 @@ public class AcmeTpm {
         orderList = OrderOperations.getOrders(acmeUserAccount);
     }
 
+    // TODO: Add function on startup to ensure that the all the elements are still valid (keys, exist - bindings in place, etc.)
+
     /**
      * Checks to make sure all required parameters are not null.
      * Called by functions that should only be used after AcmeTPM 
@@ -236,9 +284,9 @@ public class AcmeTpm {
      * Discover and enumerate local web configurations that are potentially manageable
      * @throws AcmeTpmException
      */
-    public List<? extends ConfigRecord> enumerateLocalConfigs() throws AcmeTpmException {
+    public List<? extends ConfigRecord> getWebServerConfigRecords() throws AcmeTpmException {
         postInitializeCheck();
-        return serverBridge.getConfigRecords();        
+        return serverBridge.getConfigRecords();   
     }
     
     private void verifyManagedDomains() {
@@ -329,7 +377,7 @@ public class AcmeTpm {
      * 
      * @return a list
      */
-    public ArrayList<String> listDomains() throws AcmeTpmException {
+    public ArrayList<String> listManagedDomains() throws AcmeTpmException {
         ArrayList<String> domainList = new ArrayList<>();
         
         for (var managedDomainTracker : managedDomainTrackers) {
@@ -337,40 +385,90 @@ public class AcmeTpm {
         }
 
         return domainList;
+    }
 
+    /**
+     * Takes a list of domains, finds all servers that host that domain and orders certificates for them
+     * @param domainList
+     * @throws AcmeTpmException
+     */
+    public void orderCertsforDomains(List<String> domainList) throws AcmeTpmException {
+        // Identify all servers hosting the domains passed in
+        Set<String> serverSet = new HashSet<>();
+        for (var domain: domainList){
+            serverSet.addAll(domainTrackerRepository.getServersForDomain(domain));
+        }
+        
+        var serverTrackers = domainTrackerRepository.getAllTrackers().stream()
+            .filter(tracker -> serverSet.contains(tracker.serverId()))
+            .toList();
+
+        // Place an order for each server for all related domains
+        orderCertsforServers(serverTrackers);
     }
 
     /**
      * Adds a new domain to the managed domain list, generating and storing a key
-     * pair.
-     * Note that if the domain already exists, nothing changes and the keys are not
-     * modified.
+     * pair. Note that if the domain already exists, nothing changes and the keys 
+     * are not modified.
      * It initiates an order for a new certificate from the ACME server.
      * 
      * @param domain
      * @throws AcmeTpmException
      */
-    public void addDomain(String domain) throws AcmeTpmException {
-        try {
-            logger.debug("Adding alias for domain " + domain);
-            tpmProvider.addAlias(domain, applicationProperties.crypto());
-
-            // Trick here - when InetAdress parses an IP, the string start with "/",
-            // otherwise it doesn't
-
-            // TODO: Distinguish between IP Addresses and DomainNames for purposes of
-            // Subject Alternative Name
-            var address = InetAddress.getByName(domain);
-            if (address.toString().startsWith("/")) {
-                logger.debug("Creating order for ip address " + domain);
-                Order domainOrder = acmeUserAccount.newOrder().identifier(Identifier.ip(domain)).create();
-            } else {
-                logger.debug("Creating order for domain " + domain);
-                Order domainOrder = acmeUserAccount.newOrder().domain(domain).create();
-            }
-        } catch (AcmeTpmException | AcmeException | UnknownHostException e) {
-            throw new AcmeTpmException("Unable to order certificate for " + domain + ": " + e.getMessage());
+    public void addManagedDomain(String domain) throws AcmeTpmException {
+        // First, see if the domain is already managed. If so, log a message and exit
+        if (this.listManagedDomains().contains(domain)) {
+            throw new AcmeTpmException(domain + " already found in list of managed domains.");
         }
+
+        // We've got multiple sites - figure out which one(s) the user want's to set up.
+        // First, see if this domain is named in any of the existing server records w/ SSL enabled.
+        var serversWithMatchingDomain = this.serverBridge.getConfigRecords().stream()
+            .filter(configRecord -> configRecord.getConfiguredDomains().contains(domain))
+            .filter(configRecord -> configRecord.sslEnabled())
+            .toList();
+
+        // If we couldn't find any servers with the domain, throw an exception.
+        if (serversWithMatchingDomain.size() == 0) {
+            throw new AcmeTpmException("None of the servers are configured to serve the domain " + domain + " over SSL. Update the configuration and try again.");
+        }
+
+        // We have a list of sites that are configured with the domain. Add the domain to the corresponding
+        // DomainTracker for the server.
+        for (var server : serversWithMatchingDomain) {
+            addManagedDomainToServer(domain, server.getIdentifier());
+        }
+
+        // We've updated the managed domain records, now we need to submit an order for all of the servers where the 
+        // domain has been added.
+
+        // First - get the relevent trackers after all the updates have been made
+        var updatedTrackers = domainTrackerRepository.getTrackersWithDomain(domain);
+
+        orderCertsforServers(updatedTrackers);
+
+    }
+
+    /**
+     * Add a managed domain to a particular site
+     * @param domain
+     * @param siteID
+     */
+    private void addManagedDomainToServer(String domain, String siteID) throws AcmeTpmException {
+        var managedDomainRecord = domainTrackerRepository.getOrCreateTrackerforSite(siteID);
+
+        var siteDomains = managedDomainRecord.addresses();
+        siteDomains.add(domain);
+
+        domainTrackerRepository.addOrUpdateTracker(
+            new DomainTracker(
+                managedDomainRecord.serverId(), 
+                managedDomainRecord.keyAlias(),
+                siteDomains, 
+                managedDomainRecord.order()
+            )
+        );
     }
 
     /**
@@ -381,48 +479,116 @@ public class AcmeTpm {
      * @throws AcmeTpmException
      */
     public void deleteDomain(String domain) throws AcmeTpmException {
-        try {
-            tpmProvider.deleteAlias(domain);
-        } catch (AcmeTpmException e) {
-            throw new AcmeTpmException("Error deleting domain: " + e.getMessage());
+        // TODO: implement
+    }
+
+    /**
+     * Order Certificates for a list of managed servers.
+     * @param domainTrackerList
+     * @throws AcmeTpmException
+     */
+    public void orderCertsforServers(List<DomainTracker> domainTrackerList) throws AcmeTpmException {
+        for (var tracker: domainTrackerList) {
+            // Create a key for the server if we can't find it
+            if (!tpmProvider.hasAlias(tracker.serverId())) {
+                tpmProvider.addAlias(tracker.serverId(), applicationProperties.crypto());
+            }
+
+            // get the list of identifiers associated with the server
+            var serverIdentifiers = tracker.addresses();
+
+            ArrayList<Identifier> identiferList = new ArrayList<>();
+
+            for (var identifer: serverIdentifiers) { 
+                //Distinguish between IP Addresses and DNS Names
+                try {
+                    // Try to Convert to InetAddress or throw exception (see below)
+                    var ipIdentifier = InetAddress.ofLiteral(identifer);
+
+                    // If we didn't throw and exception, add the IP to the list
+                    identiferList.add(Identifier.ip(ipIdentifier));
+
+                } catch (IllegalArgumentException e) {  
+                    // If the string doesn't parse to an IP address, assume it's a DNS name.
+                    identiferList.add(Identifier.dns(identifer));
+                }
+            }
+
+            // Create an order for the identifiers associated with the server
+            try {
+                
+                // Try to submit it with "create()"
+                var order = acmeUserAccount.newOrder().identifiers(identiferList).create();
+            
+                // Update the record in the server with the new order information
+                domainTrackerRepository.addOrUpdateTracker(
+                    new DomainTracker(
+                        tracker.serverId(),
+                        tracker.keyAlias(),
+                        tracker.addresses(),
+                        Optional.of(order)
+                    )
+                );
+            } catch (AcmeException e) {
+                throw new AcmeTpmException("Unable to create order for " + tracker.serverId() + ": " + e.getMessage());
+            }
         }
     }
 
     /**
-     * print a list of domains that will expire before the date provided
+     * Get information about a managed domain
+     * @param domain
+     * @throws AcmeTpmException
+     */
+    public HashMap<String,LocalDate> getDomainInfo(String domain) throws AcmeTpmException {
+        if (!listManagedDomains().contains(domain)) {
+            throw new AcmeTpmException(domain + " is not a managed domain");
+        }
+
+        HashMap<String,LocalDate> serverExpirationMap = new HashMap<>();
+
+        // Get the list of servers that the domain is associated with (could be multiple servers offering different ports)
+        var serverList = domainTrackerRepository.getServersForDomain(domain);
+
+        for (var server: serverList) {
+            // Add the server and associated expiration date to the hashmap
+            serverExpirationMap.put(
+                server,
+                tpmProvider.aliasCertExpiration(server));
+        }
+
+        return serverExpirationMap;
+    }
+
+    /**
+     * print a list of certificates that will expire before the date provided
      * 
      * @param expirationDate - the expiration date to compare the domain
-     *                       certificates against. If not provided, it will be
-     *                       looked up in the property file.
+     *                       certificates against. If not provided, a date will be
+*                             calculated based on the expiration time.
      * @return a list of domains that will expire before the date provided, which
      *         may be empty
      */
-    public HashMap<String, Date> getExpiringCerts(Date expirationDate) throws AcmeTpmException {
+    public HashMap<LocalDate,DomainTracker> getExpiringDomains(LocalDate expirationDate) throws AcmeTpmException {
         // if expiration date is not set, set it to the default configured in properties
         try {
             if (expirationDate == null) {
                 int renewalLimit = applicationProperties.acme().renewalWindowDays();
-                expirationDate = Date.from(Instant.now().plus(Duration.ofDays(renewalLimit)));
+                expirationDate = LocalDate.from(Instant.now().plus(Duration.ofDays(renewalLimit)));
             }
         } catch (NumberFormatException e) {
             throw new AcmeTpmException("Error setting the renewal limit from properties: " + e.getMessage());
         }
 
-        // Populate hashmap with "domain" : certificate expiration date if it is after
-        // the passed in date
-        var expiringDomainHashMap = new HashMap<String, Date>();
-        try {
-            var domains = listDomains();
-            if (domains.size() > 0) {
-                for (var domain : domains) {
-                    if (tpmProvider.aliasCertExpiration(domain).after(expirationDate))
-                        expiringDomainHashMap.put(domain, expirationDate);
-                }
-            }
-            return expiringDomainHashMap;
-        } catch (AcmeTpmException e) {
-            throw new AcmeTpmException("Error getting expiration dates from TPM backed token: " + e.getMessage());
+        HashMap<LocalDate, DomainTracker> expiringDomains = new HashMap<>();
+
+        for (var tracker: domainTrackerRepository.getAllTrackers()) {
+            var trackerExpirationDate = tpmProvider.aliasCertExpiration(tracker.keyAlias());
+            if (trackerExpirationDate.isBefore(expirationDate)) {
+                expiringDomains.put(trackerExpirationDate, tracker);
+            }        
         }
 
+        return expiringDomains;
     }
 }
