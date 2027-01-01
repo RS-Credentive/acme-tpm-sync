@@ -74,6 +74,10 @@ public class DomainTrackerRepository {
         }
     }
 
+    public String getPrettyString() {
+        return JSON_MAPPER.valueToTree(trackers).toPrettyString();
+    }
+
     public List<DomainTracker> getAllTrackers() {
         return trackers;
     }
@@ -85,13 +89,41 @@ public class DomainTrackerRepository {
         } catch (IOException e) {
             throw new AcmeTpmException("Unable to save DomainTrackerRepository file to " + domainTrackerFile.toString());
         }
-        
     }
 
+    /**
+     * Deletes the file where the trackers are stored between AcmeTpm invocations. 
+     * Doesn't touch the tracker data currently in memory.
+     * @throws AcmeTpmException
+     */
+    public void purge() throws AcmeTpmException  {
+        try {
+            Files.delete(domainTrackerFile);
+        } catch (IOException e) {
+            throw new AcmeTpmException("Unable to delete the Domain Tracker Repository file at " + domainTrackerFile);
+        }
+    }
+
+    /**
+     * List all domains (identifiers) managed by AcmeTPM
+     * @return
+     */
     public List<String> getAllManagedDomains() {
         return trackers.stream()
             .flatMap(domainTracker -> domainTracker.addresses().stream())
             .distinct()
+            .toList();
+    }
+
+    /**
+     * Gets the list of servers that are managing a given domain.
+     * @param domain
+     * @return
+     */
+    public List<String> getServersForDomain(String domain) {
+        return trackers.stream()
+            .filter(tracker -> tracker.addresses().contains(domain))
+            .map(tracker -> tracker.serverId)
             .toList();
     }
 

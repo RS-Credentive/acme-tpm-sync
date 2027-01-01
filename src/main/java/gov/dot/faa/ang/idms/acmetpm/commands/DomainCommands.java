@@ -3,7 +3,6 @@ package gov.dot.faa.ang.idms.acmetpm.commands;
 import module java.base;
 
 import org.slf4j.LoggerFactory;
-import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 
 import gov.dot.faa.ang.idms.acmetpm.AcmeTpmException;
@@ -54,8 +53,14 @@ public class DomainCommands implements PostInit {
     }
 
     @Command(name="update", description="Request an updated certificate for a managed domain, if allowed")
-    public Integer updateDomain() {
-        return Main.SUCCESS;
+    public Integer updateDomains() {
+        try {
+            parent.acmeTpm.orderCertsforDomains(domains);
+            return Main.SUCCESS;
+        } catch (AcmeTpmException e) {
+            parent.out.println("Error trying to update the certificate for the domain: " + e.getMessage());
+            return Main.FAIL;
+        }
     }
     
     @Command(name="remove", description="Remove a domain from the managed domain list, optionally revoking the certificate.")
@@ -81,7 +86,30 @@ public class DomainCommands implements PostInit {
         @Option(names={"--all"}, description="request information about all registered domains.")
         boolean listAllDomains
     ) {
-        
+        // Define the date format for printing
+        DateTimeFormatter dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+
+        try {
+            // If the '--all' flag was set, look at all the domains, otherwise look at the domains that were passed in.
+            List<String> domainsToQuery = (listAllDomains) ? parent.acmeTpm.listManagedDomains() : domains;
+
+            // print the header table
+            parent.out.println("Domain\t|ServerID\t|Cert Expiration Date");
+
+            // iterate through the domains, get the server and cert expiration date, and print them to stdOut
+            for (var domain: domainsToQuery) {
+                parent.acmeTpm.getDomainInfo(domain).entrySet().stream()
+                    .forEach(entry -> 
+                        parent.out.println(domain + "\t|" + entry.getKey() + "\t|" + entry.getValue().format(dateFormatter))
+                    );
+                
+            }
+        } catch (AcmeTpmException e) {
+            parent.out.println("Unable to get domain information: " + e.getMessage());
+            return Main.FAIL;
+        }
+
+
         return Main.SUCCESS;
     }
 

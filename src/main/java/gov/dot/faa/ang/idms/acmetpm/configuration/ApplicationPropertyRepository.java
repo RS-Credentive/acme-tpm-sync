@@ -16,12 +16,11 @@ public class ApplicationPropertyRepository {
     private static ApplicationProperties applicationProperties;
     private static Path userProfilePath;
 
-    // Initialize the static Properties as empty json nodes.
-    private static JsonNode basePropertiesJson = Objects.requireNonNull(JsonNodeFactory.instance.objectNode());
-    private static JsonNode userPropertiesJson = Objects.requireNonNull(JsonNodeFactory.instance.objectNode());
+
     // Our properties are stored in TOML format, so we need a TOML mapper to read
     // and write them. We use Jackson's TOML module for this.
     private static final TomlMapper TOML_MAPPER = Objects.requireNonNull(TomlMapper.builder().build());
+
     // User properties are stored in a JSON file, so we need a JSON mapper to read
     // and write them. We use Jackson's JSON module for this.
     private static final JsonMapper JSON_MAPPER = Objects.requireNonNull(JsonMapper.builder().build());
@@ -123,8 +122,14 @@ public class ApplicationPropertyRepository {
     public ApplicationPropertyRepository(PlatformHelper.OS os) throws AcmeTpmException {
         Objects.requireNonNull(os, "OS cannot be null");
 
-        basePropertiesJson = Objects
-                .requireNonNull(TOML_MAPPER.readerForUpdating(readBaseToml()).readValue(readPlatformToml(os)));
+        // Initialize the static Properties as empty json nodes.
+        JsonNode basePropertiesJson = JsonNodeFactory.instance.objectNode();
+        JsonNode userPropertiesJson = JsonNodeFactory.instance.objectNode();
+
+        basePropertiesJson = Objects.requireNonNull(
+            TOML_MAPPER.readerForUpdating(readBaseToml()).readValue(readPlatformToml(os))
+        );
+        
         userProfilePath = PlatformHelper.getUserFilePath("application.json");
         userPropertiesJson = getUserProperties();
 
@@ -137,12 +142,14 @@ public class ApplicationPropertyRepository {
             // Finally, if the base properties are updated in a future version of the
             // application, we will still have the base properties in the user properties
             // file, so we can merge them in and not lose any user overrides.
-            mergedProps = Objects
-                    .requireNonNull(TOML_MAPPER.readerForUpdating(userPropertiesJson).readValue(basePropertiesJson));
+            mergedProps = Objects.requireNonNull(
+                TOML_MAPPER.readerForUpdating(userPropertiesJson).readValue(basePropertiesJson)
+            );
         }
 
-        applicationProperties = Objects
-                .requireNonNull(TOML_MAPPER.treeToValue(mergedProps, ApplicationProperties.class));
+        applicationProperties = Objects.requireNonNull(
+            TOML_MAPPER.treeToValue(mergedProps, ApplicationProperties.class)
+        );
     }
 
     /**
@@ -238,7 +245,7 @@ public class ApplicationPropertyRepository {
             try (var writer = Files.newBufferedWriter(userProfilePath)) {
                 // write the user properties to the user properties file in JSON format, since
                 // that's what we read them in as.
-                JSON_MAPPER.writeValue(writer, userPropertiesJson);
+                JSON_MAPPER.writeValue(writer, newProps);
 
                 // if the write was successful, update the in-memory applicationProperties to
                 // the newProps
@@ -247,6 +254,17 @@ public class ApplicationPropertyRepository {
                 throw new AcmeTpmException("Unable to write user properties file: " + e.getMessage());
             }
         }
-        ;
+    }
+
+    public void purge() throws AcmeTpmException {
+        try {
+            Files.delete(userProfilePath);
+        } catch (IOException e) {
+            throw new AcmeTpmException("Unable to delete user profile file at " + userProfilePath);
+        }
+    }
+
+    public String getPrettyString() {
+        return JSON_MAPPER.valueToTree(applicationProperties).toPrettyString();
     }
 }
